@@ -75,7 +75,6 @@ window.MOTY = (function () {
     async unirme(nombre) { const { error } = await conLimite(sb.rpc("unirme", { nombre_v: nombre })); return error; },
     async puedeEntrar(c) { const { data, error } = await conLimite(sb.rpc("puede_entrar", { correo: c })); return !error && !!data; },
     async enlace(c) { const { error } = await conLimite(sb.auth.signInWithOtp({ email: c, options: { emailRedirectTo: location.origin + location.pathname } })); return error; },
-    async codigo(c, token) { const { error } = await conLimite(sb.auth.verifyOtp({ email: c, token, type: "email" })); return error; },
     async google(token, nonce) { const { error } = await conLimite(sb.auth.signInWithIdToken({ provider: "google", token, nonce })); return error; },
     async salir() { await conLimite(sb.auth.signOut(), 5000); },
   };

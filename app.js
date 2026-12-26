@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { C, S, API, DEMO, PUNTOS, esc, num, ord, visibles, lista, votables, categoria, nominado, maxTop, revelada, correo, agrupar, empate } = window.MOTY;
-  const V = "8";
+  const V = "9";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const app = $("#app");
   const foto = (n) => `img/escena/p-${n}.webp?v=${V}`;
@@ -146,16 +146,15 @@
         ${g ? '<details class="con-correo"><summary>Prefiero entrar con mi correo</summary>' : '<div class="con-correo">'}
           <form id="f-correo" novalidate><label for="correo">Tu correo</label>
             <div class="campo"><input id="correo" type="email" autocomplete="email" inputmode="email" required><button class="${g ? "linea" : "billete"}" type="submit">Enviarme un enlace</button></div>
-            <p class="ayuda">Te llega un correo con un enlace. Ábrelo en este mismo aparato y ya estás dentro.</p><p class="error" id="e-correo" role="alert" hidden></p></form>
-          <form id="f-codigo" novalidate hidden><h2>Mira tu correo</h2><p>Hemos enviado un enlace a <b id="a-quien"></b>. Púlsalo y entrarás. Si no lo ves, busca en spam.</p>
-            <label for="codigo">¿Te ha llegado un código?</label><div class="campo"><input id="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button class="linea" type="submit">Entrar</button></div>
-            <p class="error" id="e-codigo" role="alert" hidden></p><button type="button" class="enlace" id="otro">Usar otro correo</button></form>
+            <p class="ayuda">Te llega un correo con un enlace. Lo pulsas y ya estás dentro.</p><p class="error" id="e-correo" role="alert" hidden></p></form>
+          <div id="enviado" role="status" hidden><h2>Mira tu correo</h2><p>Hemos enviado un enlace a <b id="a-quien"></b>. Ábrelo en este mismo aparato y pulsa el enlace azul.</p>
+            <p class="ayuda">Llega en inglés, con el asunto «Confirm your email address» o «Your sign-in link». Si no lo ves, busca en spam.</p><button type="button" class="enlace" id="otro">Usar otro correo</button></div>
         ${g ? "</details>" : "</div>"}
-        <p class="ayuda">Se guardan tu correo, tu nombre y tus votos, y nada más. <a href="privacidad.html">Privacidad</a></p>
+        <p class="ayuda">Se guardan tu correo, tu nombre y tus votos. <a href="privacidad.html">Privacidad</a></p>
       </div></section>`;
     if (DEMO) $("#g-demo").onclick = async () => { await API.google(); await trasEntrar(); };
     else if (g) Google.boton($("#g-boton")).catch((e) => { $("#g-boton").innerHTML = ""; errorEn("#e-google", e.message); $(".con-correo").open = true; });
-    const f1 = $("#f-correo"), f2 = $("#f-codigo"); let quien = "";
+    const f1 = $("#f-correo"), f2 = $("#enviado"); let quien = "";
     f1.onsubmit = async (ev) => {
       ev.preventDefault(); errorEn("#e-correo"); quien = $("#correo").value.trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(quien)) return errorEn("#e-correo", "Revisa el correo: le falta algo, como la @ o el .com.");
@@ -163,9 +162,8 @@
       if (!(await API.puedeEntrar(quien))) { b.disabled = false; return errorEn("#e-correo", "La inscripción está cerrada. Pídele a Javier que la abra."); }
       const e = await API.enlace(quien); b.disabled = false;
       if (e) return errorEn("#e-correo", e.status === 429 || /rate limit/i.test(e.message) ? "Se han pedido demasiados correos seguidos. Espera un rato o entra con Google." : "No se ha podido enviar el correo: " + e.message);
-      $("#a-quien").textContent = quien; f1.hidden = true; f2.hidden = false; $("#codigo").focus();
+      $("#a-quien").textContent = quien; f1.hidden = true; f2.hidden = false; $("#otro").focus();
     };
-    f2.onsubmit = async (ev) => { ev.preventDefault(); errorEn("#e-codigo"); const t = $("#codigo").value.replace(/\D/g, ""); if (t.length < 6) return errorEn("#e-codigo", "El código tiene 6 cifras."); const e = await API.codigo(quien, t); if (e) return errorEn("#e-codigo", "Ese código no vale o ha caducado. Pide otro correo."); await trasEntrar(); };
     $("#otro").onclick = () => { f2.hidden = true; f1.hidden = false; $("#correo").focus(); };
   }
   function vistaNombre(cambio) {
@@ -395,7 +393,7 @@
   setInterval(vigila, 7000); document.addEventListener("visibilitychange", vigila);
 
   (async function () {
-    try { await Promise.all([API.ajustes(), API.nombresJurado(), API.sesion()]); await API.misVotos(); } catch (e) { avisa("No se ha podido conectar: " + e.message, true); }
+    try { const [hay] = await Promise.all([API.ajustes(), API.nombresJurado(), API.sesion()]); await API.misVotos(); if (!hay) throw 0; } catch (e) { avisa("La votación no responde. Prueba dentro de un rato y, si sigue igual, díselo a Javier.", true); }
     if (/access_token|error_description/.test(window.MOTY.venia)) { const m = decodeURIComponent((window.MOTY.venia.match(/error_description=([^&]+)/) || [])[1] || "").replace(/\+/g, " "); history.replaceState(null, "", location.pathname + "#/votar"); if (m) avisa("El enlace no ha funcionado: " + m, true); }
     ultimo = ""; await vigila(); pinta();
     if (S.usuario && !S.ficha?.nombre && location.hash.startsWith("#/votar")) trasEntrar();
