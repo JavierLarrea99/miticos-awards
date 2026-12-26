@@ -1,46 +1,43 @@
-# MOTY 2026 · Míticos Of The Year
+# MOTY 2026, Míticos Of The Year
 
 Web: https://javierlarrea99.github.io/miticos-awards/
 
-Web de votación del grupo: cada uno entra con su correo y vota su top 5 en cada categoría
-(1º = 10 pts, 2º = 7, 3º = 5, 4º = 3, 5º = 1). Gana quien sume más puntos; si hay empate, el que tenga más primeros puestos.
+## Cómo se decide
 
-## Puesta en marcha (una sola vez, unos 15 minutos)
+- Cada persona hace su top 5 en cada categoría: el 1.º da 10 puntos, el 2.º 7, el 3.º 5, el 4.º 3 y el 5.º 1.
+- **Cada categoría va por separado**: se puede votar en unas y saltarse otras. Lo votado cuenta igual.
+- **El voto es definitivo**: se repasa antes de enviarlo y después ya no se puede cambiar. Lo impide la propia base de datos, no solo la web.
+- **Jurado, 60 %**: Javier, Nacho, Rubén y Moha, un 15 % cada uno. Si alguno no vota una categoría, su parte se reparte entre los demás.
+- **Público, 40 %**: el resto de cuentas, si en esa categoría han votado al menos 5. Si no llegan, decide el jurado al 100 %.
+- La nota va de 0 a 100: un 100 sería ser el 1.º de todo el mundo.
+- Empates: gana quien tenga más primeros puestos del jurado; si siguen igual, el favorito del público; si aún empatan, se comparte el premio.
 
-### 1. Supabase (la base de datos)
-1. Entra en https://supabase.com, crea una cuenta y un proyecto nuevo (región: Europa).
-2. Ve a **SQL Editor**, pega todo `supabase.sql`, cambia los correos de ejemplo de la parte final por los vuestros
-   (pon `true` solo en el tuyo, que es el admin) y pulsa **Run**.
-3. Ve a **Project Settings → API** y copia la **Project URL** y la **anon public key** en `config.js`.
+## El Panel (solo Javier)
 
-### 2. Correos (opcional: sin esto Supabase manda máximo 2 correos por hora, suficiente si no entráis todos a la vez; la sesión se queda guardada)
-1. En tu Gmail activa la verificación en dos pasos y crea una **contraseña de aplicación** (https://myaccount.google.com/apppasswords).
-2. En Supabase: **Authentication → Emails → SMTP Settings → Enable custom SMTP**:
-   - Host `smtp.gmail.com` · Port `465` · User: tu Gmail · Password: la contraseña de aplicación
-   - Sender email: tu Gmail · Sender name: `Míticos Awards`
-3. En **Authentication → Emails → Templates → Magic Link** añade el código al mensaje, por ejemplo:
-   `<h2>Tu código: {{ .Token }}</h2><p>O entra directamente: <a href="{{ .ConfirmationURL }}">Entrar</a></p>`
-4. En **Authentication → URL Configuration** pon como *Site URL* y *Redirect URL* la dirección de la web
-   (p. ej. `https://javierlarrea99.github.io/miticos-awards/`).
+- **Resultados en directo**: cómo va cada categoría. No se ve quién ha votado.
+- **Cerrar votaciones**: botón rojo de arriba. Se pueden volver a abrir.
+- **Jurado**: el correo de cada uno de los cuatro. Hasta que lo pongas, su voto cuenta como público.
+- **Categorías**: encender o apagar cada una sin tocar el código (los votos no se borran) y dejar una a cero con «Borrar sus votos».
+- **Gala**: mando de la pantalla de la gala y sobres abiertos.
+- **Cuentas**: quién se ha apuntado, y si se deja entrar a gente nueva.
 
-### 3. GitHub Pages
-Repositorio → **Settings → Pages** → Source: *Deploy from a branch* → `main` / `(root)`.
+## Cambiar nominados
 
-## Uso diario
+Están en `nominados.js`. Clips en `clips/<categoria>/` (MP4 720p, menos de 25 MB) y fotos en `img/fotos/`.
+Una categoría con menos de 3 nominados sale como «Próximamente».
+Si cambias los nominados de una categoría que ya tiene votos, borra sus votos desde Panel → Categorías para que todos puedan votar otra vez.
 
-- **Añadir o quitar categorías / nominados:** `nominados.js`. Una categoría con menos de 3 nominados no aparece.
-  No cambies el `id` de una categoría o nominado una vez empiece la votación.
-- **Clips:** súbelos a `clips/<categoria>/` en MP4 720p y ligeros (menos de 25 MB cada uno; GitHub no acepta archivos de más de 100 MB).
-- **Quién puede votar:** con la *Inscripción abierta* (Admin) cualquiera que entre con su correo y confirme el enlace queda apuntado con el nombre que elija.
-  Cuando estéis todos, ciérrala en Admin y solo podrá entrar la lista. Desde Admin también puedes añadir o quitar gente.
-- **La gala:** en **Admin** cierra la votación y pulsa **Revelar** en cada categoría. Los demás lo ven en **Resultados** en unos segundos.
+## La gala
 
-Si abres la web sin rellenar `config.js`, funciona en **modo prueba** (los votos solo se guardan en tu navegador).
+1. En el PC que emite, abre `gala.html` con tu cuenta iniciada, haz clic en «Empezar la gala» y pulsa **F**.
+2. En OBS: captura de esa ventana de Chrome, con su audio.
+3. Avanza con la flecha derecha o desde el Panel en el móvil. En «Nominados» los clips salen uno a uno; la flecha salta a la vista de todos y las teclas del 1 al 9 ponen un clip entero.
+4. Al llegar a «¡Ganador!» se abre el sobre y sale también en Resultados.
 
-## La gala en directo (YouTube)
+## Por dentro
 
-1. En el PC que emite, abre `https://javierlarrea99.github.io/miticos-awards/gala.html` en Chrome (con tu sesión iniciada) y pulsa **F** (pantalla completa).
-2. En OBS: *Captura de ventana* de ese Chrome (o *Fuente de navegador* 1920×1080 con esa dirección). Activa el audio de la ventana para que se oigan el redoble y los clips.
-3. Manda con **→ / espacio** en ese PC o con **Siguiente ▶** en Admin desde el móvil. Cada premio: categoría → nominados → suspense → ¡ganador! → clasificación.
-4. Al llegar a «¡Ganador!» la categoría se revela sola en la página de Resultados. Las teclas: ← atrás, M silencio, H ayuda.
-5. En YouTube, emite como **Oculto** y pasa el enlace al grupo.
+- `supabase.sql` crea la base de datos y `actualizar-2.sql` añade el jurado, el reparto, el voto definitivo y los resultados en directo.
+- `config.js` lleva la dirección de Supabase y el ID de cliente de Google (los dos son públicos).
+- `datos.js` habla con Supabase, `app.js` es la web, `gala.js` la gala y `escenario.js` las luces de la portada.
+- Las imágenes del escenario, el trofeo y el sobre son renders 3D propios. Letras: Anton y Barlow (licencia OFL). Sonidos: muestras CC0.
+- `supabase-js` 2.45.4 va incluido en `vendor/`.

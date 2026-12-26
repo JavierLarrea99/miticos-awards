@@ -1,16 +1,19 @@
 // =============================================================
-//  AJUSTES DE LA WEB (lo único que tienes que rellenar una vez)
+//  AJUSTES DE LA WEB
 // =============================================================
 window.CONFIG = {
-  // Supabase → Project Settings → API (o "Connect")
+  // Supabase → Project Settings → API (la clave "anon" es pública: los permisos los pone la base de datos)
   SUPABASE_URL: "https://zhgvaufvhwsthtywkyih.supabase.co",
   SUPABASE_ANON_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpoZ3ZhdWZ2aHdzdGh0eXdreWloIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU3MzIxMzgsImV4cCI6MjExMTMwODEzOH0.UpT56FxxDQB3wvLMpSJYWXAPor_mgbS395fdlCxN0kA",
 
-  // Fecha y hora de la gala (formato AAAA-MM-DDTHH:MM). Déjalo en null si aún no hay fecha.
-  FECHA_GALA: null,          // ej: "2027-01-03T21:00"
-  // Fecha límite para votar (solo informativa; la votación se cierra de verdad desde Admin)
-  FECHA_CIERRE: null,        // ej: "2027-01-02T23:59"
+  // Entrar con Google: el "ID de cliente" de Google Cloud (es público, no es una contraseña).
+  // Mientras esté vacío, el botón de Google no sale y se entra con el correo.
+  GOOGLE_CLIENT_ID: "",
 
-  // Una categoría con menos nominados que esto no aparece
+  // Fecha y hora de la gala y del cierre (formato AAAA-MM-DDTHH:MM). null = sin fecha.
+  FECHA_GALA: null,          // ej: "2027-01-03T21:00"
+  FECHA_CIERRE: null,        // ej: "2027-01-02T23:59" (solo informa; la votación se cierra desde el Panel)
+
+  // Una categoría con menos nominados que esto sale como "próximamente"
   MIN_NOMINADOS: 3,
 };

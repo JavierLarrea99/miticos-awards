@@ -1,237 +1,114 @@
-/* MOTY 2026 · pantalla de la gala en directo (1920x1080, para OBS) */
+/* MOTY 2026 · la gala en directo */
 (function () {
   "use strict";
-  const C = window.CONFIG || {};
-  const DEMO = !C.SUPABASE_URL || C.SUPABASE_URL.includes("TU-PROYECTO") || !window.supabase;
-  const sb = DEMO ? null : window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY, {
-    // Sin bloqueo entre pestañas: el de supabase-js se quedaba atascado y colgaba todas las peticiones
-    auth: { lock: async (_nombre, _espera, fn) => await fn() },
-  });
-  const PUNTOS = [10, 7, 5, 3, 1];
-  const lienzo = document.getElementById("lienzo");
-  const hud = document.getElementById("hud");
-  const pasos = window.MOTY_PASOS();
-  const cats = Object.fromEntries((window.MITICOS.categorias || []).map((c) => [c.id, c]));
-  const G = { paso: -1, admin: false, resultados: {}, sonido: true, ajustes: null, cargando: false, propio: 0 };
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-
-  // ---------- escalar el lienzo 1920x1080 a la ventana ----------
-  function escalar() {
-    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
-    for (const el of [lienzo, document.getElementById("confeti")]) el.style.transform = `translate(-50%, -50%) scale(${k})`;
-  }
+  const { S, API, DEMO, esc, num, espera, votables, categoria, nominado, agrupar } = window.MOTY;
+  const V = "8", $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const lienzo = $("#lienzo"), hud = $("#hud"), plano = $("#plano"), velo = $("#velo"), foco = $("#foco");
+  let pasos = [{ t: "intro" }]; const G = { paso: -1, admin: false, r: {}, sonido: true, ocupado: false, pendiente: null, propio: 0, arrancada: false, corta: null };
+  const imagen = (c) => `img/escena/p-${c.fondo}.webp?v=${V}`;
+  function escalar() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); $("#escena").style.transform = `translate(-50%, -50%) scale(${k})`; }
   addEventListener("resize", escalar); escalar();
 
-  // ---------- sonido (sintetizado, sin archivos) ----------
-  let ac = null;
-  function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { ac = null; } } if (ac && ac.state === "suspended") ac.resume(); return ac; }
-  function ruido(dur) {
-    const a = audio(); const b = a.createBuffer(1, a.sampleRate * dur, a.sampleRate); const d = b.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    const s = a.createBufferSource(); s.buffer = b; return s;
+  // ================================================================ sonido
+  const A = { c: null, b: {}, on: {} };
+  async function sonido() {
+    if (A.c) { A.c.resume(); return; } try { A.c = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    A.sal = A.c.createGain(); A.sal.connect(A.c.destination);
+    await Promise.all(["luces.mp3", "paso.mp3", "sobre.mp3", "ganador.mp3", "redoble.wav"].map(async (f) => { try { A.b[f.split(".")[0]] = await A.c.decodeAudioData(await (await fetch(`sonido/${f}?v=${V}`)).arrayBuffer()); } catch (e) { /* sin ese sonido */ } }));
   }
-  let redoble = null;
-  const SFX = {
-    whoosh() {
-      const a = audio(); if (!a || !G.sonido) return; const t = a.currentTime;
-      const s = ruido(1.2), f = a.createBiquadFilter(), g = a.createGain();
-      f.type = "bandpass"; f.Q.value = 1.2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(3000, t + .5); f.frequency.exponentialRampToValueAtTime(500, t + 1.1);
-      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.22, t + .35); g.gain.exponentialRampToValueAtTime(.001, t + 1.1);
-      s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + 1.2);
-    },
-    impacto() {
-      const a = audio(); if (!a || !G.sonido) return; const t = a.currentTime;
-      const o = a.createOscillator(), og = a.createGain(); o.type = "sine"; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(38, t + .9);
-      og.gain.setValueAtTime(.7, t); og.gain.exponentialRampToValueAtTime(.001, t + 1.2); o.connect(og).connect(a.destination); o.start(t); o.stop(t + 1.3);
-      const s = ruido(3), f = a.createBiquadFilter(), g = a.createGain(); f.type = "highpass"; f.frequency.value = 5000;
-      g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + 2.8); s.connect(f).connect(g).connect(a.destination); s.start(t); s.stop(t + 3);
-      [523.25, 659.25, 783.99, 1046.5].forEach((fr, i) => { const p = a.createOscillator(), pg = a.createGain(); p.type = "triangle"; p.frequency.value = fr;
-        pg.gain.setValueAtTime(0, t + .05 * i); pg.gain.linearRampToValueAtTime(.09, t + .05 * i + .03); pg.gain.exponentialRampToValueAtTime(.001, t + 2.2);
-        p.connect(pg).connect(a.destination); p.start(t + .05 * i); p.stop(t + 2.3); });
-    },
-    redoble() {
-      const a = audio(); if (!a || !G.sonido) return; SFX.parar();
-      const t = a.currentTime, dur = 12, master = a.createGain(); master.gain.setValueAtTime(.05, t); master.gain.linearRampToValueAtTime(.3, t + 6); master.connect(a.destination);
-      for (let k = 0; k < dur * 17; k++) { const tt = t + k / 17 + (Math.random() - .5) * .012; const s = ruido(.07), f = a.createBiquadFilter(), g = a.createGain();
-        f.type = "bandpass"; f.frequency.value = 1700 + Math.random() * 400; f.Q.value = .8; g.gain.setValueAtTime(.8, tt); g.gain.exponentialRampToValueAtTime(.001, tt + .06);
-        s.connect(f).connect(g).connect(master); s.start(tt); s.stop(tt + .07); }
-      redoble = master;
-    },
-    parar() { if (redoble && ac) { const t = ac.currentTime; redoble.gain.cancelScheduledValues(t); redoble.gain.setValueAtTime(redoble.gain.value, t); redoble.gain.linearRampToValueAtTime(0, t + .08); setTimeout(() => redoble && redoble.disconnect(), 200); redoble = null; } },
-  };
+  function toca(n, { vol = 1, bucle = false, sube = 0 } = {}) {
+    if (!A.c || !A.b[n]) return; para(n, .05); const s = A.c.createBufferSource(), g = A.c.createGain(), t = A.c.currentTime; s.buffer = A.b[n]; s.loop = bucle; g.gain.setValueAtTime(sube ? .04 : vol, t); if (sube) g.gain.linearRampToValueAtTime(vol, t + sube); s.connect(g).connect(A.sal); s.start(); A.on[n] = { s, g };
+  }
+  function para(n, d = .12) { const x = A.on[n]; if (!x) return; delete A.on[n]; const t = A.c.currentTime; x.g.gain.cancelScheduledValues(t); x.g.gain.setValueAtTime(x.g.gain.value, t); x.g.gain.linearRampToValueAtTime(0, t + d); x.s.stop(t + d + .02); }
 
-  // ---------- confeti ----------
+  // ================================================================ luces y confeti
+  let E = null; const TODO = [.42, .62, 1.25, 1.15, 1.3];
+  function luces(w, ms = 1200, v = 0, lejos = false) { foco.classList.toggle("lejos", lejos); if (E?.listo) { E.deriva = w === TODO ? 1 : 0; E.luces(w, ms); } velo.style.opacity = v; foco.classList.add("ver"); plano.classList.remove("ver"); }
   function confeti() {
-    const cv = document.getElementById("confeti"), x = cv.getContext("2d"); const cols = ["#ffe2a8", "#e0a84a", "#fff", "#c98a2e", "#f6c76b"];
-    const P = Array.from({ length: 260 }, (_, i) => ({ x: 960 + (Math.random() - .5) * 200, y: 560, vx: (Math.random() - .5) * 34, vy: -Math.random() * 30 - 10,
-      w: 8 + Math.random() * 12, h: 4 + Math.random() * 8, r: Math.random() * 6, vr: (Math.random() - .5) * .4, c: cols[i % cols.length] }));
-    const t0 = performance.now();
-    (function frame(t) {
-      x.clearRect(0, 0 , 1920, 1080); const vivo = t - t0 < 5200;
-      P.forEach((p) => { p.vy += .55; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.r += p.vr;
-        x.save(); x.translate(p.x, p.y); x.rotate(p.r); x.fillStyle = p.c; x.globalAlpha = Math.max(0, 1 - (t - t0) / 5200); x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.r * 2))); x.restore(); });
-      if (vivo) requestAnimationFrame(frame); else x.clearRect(0, 0, 1920, 1080);
+    const cv = $("#confeti"), x = cv.getContext("2d"), oro = [[245, 223, 178], [214, 170, 96], [176, 124, 52], [255, 244, 214], [150, 28, 44]];
+    const P = Array.from({ length: 420 }, (_, i) => { const l = i % 3; return { x: l === 0 ? -20 : l === 1 ? 1940 : Math.random() * 1920, y: l < 2 ? 900 : -60 - Math.random() * 900, vx: l === 0 ? 14 + Math.random() * 26 : l === 1 ? -14 - Math.random() * 26 : (Math.random() - .5) * 3, vy: l < 2 ? -22 - Math.random() * 26 : 2 + Math.random() * 3, w: 9 + Math.random() * 13, h: 16 + Math.random() * 20, a: Math.random() * 6.3, va: (Math.random() - .5) * .16, g: Math.random() * 6.3, vg: .08 + Math.random() * .16, c: oro[i % 5 === 4 && i % 2 ? 4 : i % 4], z: .5 + Math.random() * .7 }; });
+    const t0 = performance.now(), k = confeti.k = Math.random();
+    (function f(t) {
+      if (confeti.k !== k) return; const e = (t - t0) / 1000; x.clearRect(0, 0, 1920, 1080); if (e > 9) return;
+      P.forEach((p) => { p.vy += .42 * p.z; p.vx *= .975; p.vy *= p.vy > 0 ? .955 : .985; p.x += p.vx + Math.sin(e * 2 + p.g) * 1.1; p.y += p.vy; p.a += p.va; p.g += p.vg; const s = Math.cos(p.g), l = .55 + .45 * Math.abs(s) + (Math.abs(s) > .93 ? .35 : 0); x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.globalAlpha = Math.min(1, (9 - e) / 2); x.fillStyle = `rgb(${p.c.map((v) => Math.min(255, v * l) | 0)})`; x.fillRect(-p.w * p.z / 2, -p.h * p.z * Math.abs(s) / 2, p.w * p.z, Math.max(1.5, p.h * p.z * Math.abs(s))); x.restore(); });
+      requestAnimationFrame(f);
     })(t0);
   }
 
-  // ---------- datos ----------
-  async function cargarResultados(catId) {
-    if (DEMO) {
-      let v = {}; try { v = JSON.parse(localStorage.getItem("ma_votos")) || {}; } catch (e) { /* vacío */ }
-      const r = {}; (v[catId] || []).forEach((n, i) => { r[n] = r[n] || { nominado: n, puntos: 0, primeros: 0 }; r[n].puntos += PUNTOS[i]; if (!i) r[n].primeros++; });
-      G.resultados[catId] = Object.values(r); return;
-    }
-    for (let intento = 0; intento < 6; intento++) {
-      const { data } = await sb.rpc("resultados");
-      const filas = (data || []).filter((f) => f.categoria === catId);
-      if (filas.length || intento === 5) { G.resultados[catId] = filas; return; }
-      await espera(700); // la categoría se está revelando
-    }
+  // ================================================================ escenas
+  const deQue = (n) => [n.juego, n.mes && n.mes.toLowerCase()].filter(Boolean).join(", ");
+  const media = (c, n, fuerte) => c.tipo === "juego" ? `<div class="m logo ${n.fondo ? "f" : ""}" ${n.fondo ? `style="--fondo:${esc(n.fondo)}"` : ""}><img src="${esc(n.imagen)}" alt=""></div>` : n.video ? `<div class="m"><video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} ${fuerte ? "" : "muted loop autoplay"} playsinline preload="auto"></video></div>` : n.imagen ? `<div class="m foto"><img src="${esc(n.imagen)}" alt=""></div>` : "";
+  const largo = (t, n = 17) => t.length > n ? "largo" : "";
+  const ganadores = (id) => (G.r[id] || []).filter((f) => f.puesto === 1).map((f) => nominado(categoria(id), f.nominado));
+  const H = {
+    intro: () => `<div class="esc g-intro"><h1 class="sube" style="--d:2.6s">La gala de los Míticos</h1><p class="sube" style="--d:2.9s">Míticos Of The Year 2026</p></div>`,
+    titulo: (p, c) => `<div class="esc g-titulo"><small class="ve" style="--d:.5s">${c.principal ? "La última, la más importante" : `Categoría ${p.n} de ${p.total}`}</small><h1 class="sube ${largo(c.nombre)}" style="--d:.25s">${esc(c.nombre)}</h1><p class="sube" style="--d:.55s">${esc(c.descripcion || "")}</p></div>`,
+    nominados: (p, c) => { const n = c.nominados.length, col = n <= 2 ? 2 : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : n <= 12 ? 6 : 7, w = { 2: n === 4 ? 590 : 820, 3: n <= 3 ? 550 : 510, 4: 405, 5: 318, 6: 262, 7: 222 }[col];
+      return `<div class="esc g-nom"><header><h1>${esc(c.nombre)}</h1><p>Los nominados</p></header><div class="rejilla" style="--c:${col};--w:${w}px;--f:${w > 400 ? 34 : w > 300 ? 27 : 22}px">${c.nominados.map((x, i) => `<div class="tarjeta sube" style="--d:${.15 + i * (n > 6 ? .06 : .12)}s">${media(c, x)}<div class="t">${esc(x.titulo)}${deQue(x) ? `<small>${esc(deQue(x))}</small>` : ""}</div></div>`).join("")}</div></div>`; },
+    suspense: (p, c) => `<div class="esc g-sus"><p class="sube">Y el MOTY a</p><h1 class="sube ${largo(c.nombre, 20)}" style="--d:.2s">${esc(c.nombre)}</h1><p class="sube" style="--d:.55s">es para…</p><img src="img/sobre.webp?v=${V}" alt=""></div>`,
+    ganador: (p, c) => { const g = ganadores(c.id); if (!g.length) return `<div class="esc g-gan sin"><div><h2>${esc(c.nombre)}</h2><h1>Nadie ha votado</h1></div></div>`; const m = media(c, g[0], true), n = G.r[c.id][0].nota;
+      return `<div class="destello"></div><div class="esc g-gan ${m ? "" : "sin"}">${m ? `<div class="marco">${m}</div>` : ""}<div><h2 class="ve" style="--d:.5s">${esc(c.nombre)}</h2><h1 class="sube" style="--d:.3s" data-cabe>${esc(g.map((x) => x.titulo).join(" y "))}</h1><p class="nota ve" style="--d:1s"><b data-cuenta="${n}">0</b>${g.length > 1 ? "empate" : "sobre 100"}</p></div></div>`; },
+    tabla: (p, c) => { const f = (G.r[c.id] || []).slice(0, 5), x = f[0]; if (!x) return `<div class="esc g-tab"><h1>${esc(c.nombre)}</h1><header><p>Nadie ha votado en esta categoría.</p></header></div>`; const pj = S.ajustes.peso_jurado;
+      return `<div class="esc g-tab"><header><h1 class="sube">${esc(c.nombre)}</h1><p class="ve" style="--d:.4s">${x.cuenta_publico ? `<span><i class="c b-p"></i>Público, ${100 - pj} %, con ${x.votos_publico} votos</span><span><i class="c b-j"></i>Jurado, ${pj} %</span>` : `<span><i class="c b-j"></i>Decide el jurado: el público no llegó a ${S.ajustes.min_publico} votos</span>`}</p></header>
+        <ol>${f.map((r, i) => `<li class="ve" style="--d:${.2 + i * .1}s"><span class="p">${r.puesto}</span><span class="n">${esc(nominado(c, r.nominado).titulo)}<span class="barra"><i class="b-p" data-w="${r.nota_publico}"></i><i class="b-j" data-w="${r.nota_jurado}"></i></span></span><span class="v" data-p="${r.nota_publico}" data-t="${r.nota}">0</span></li>`).join("")}</ol>${window.MOTY.empate(f) ? `<p class="empate ve" style="--d:3.6s">${window.MOTY.empate(f)}</p>` : ""}</div>`; },
+    final: () => `<div class="esc g-fin"><h1 class="sube">Los ganadores</h1><ul>${[...new Set(pasos.filter((p) => p.cat).map((p) => p.cat))].map((id, i) => `<li class="sube" style="--d:${.4 + i * .14}s"><small>${esc(categoria(id).nombre)}</small><div class="t">${esc(ganadores(id).map((g) => g.titulo).join(" y ") || "Sin votos")}</div></li>`).join("")}</ul><p class="sube" style="--d:2.4s">Gracias por un año mítico. Nos vemos en 2027.</p></div>`,
+  };
+  function cuenta(el, a, b, ms = 1300) { const t0 = performance.now(); (function f(t) { if (!el.isConnected) return; const k = Math.min(1, (t - t0) / ms); el.textContent = num(a + (b - a) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(f); })(t0); }
+  function cabe(el) { let s = parseFloat(getComputedStyle(el).fontSize); while (s > 44 && (el.scrollWidth > el.clientWidth + 1 || el.offsetHeight > 470 || el.textContent.split(/\s+/).some((w) => { const m = cabe.x ||= document.createElement("canvas").getContext("2d"); m.font = `${s}px Anton`; return m.measureText(w.toUpperCase()).width > el.clientWidth; }))) { s -= 4; el.style.fontSize = s + "px"; } }
+
+  // un nominado a pantalla completa, con su sonido
+  async function enGrande(c, n, max) {
+    const d = document.createElement("div"); d.className = "g-uno " + (n.video ? "" : "foto"); d.innerHTML = `${n.video ? `<video src="${esc(n.video)}" playsinline preload="auto"></video>` : `<img src="${esc(n.imagen)}" alt="">`}<div><div class="t">${esc(n.titulo)}</div>${deQue(n) ? `<p>${esc(deQue(n))}</p>` : ""}</div>`; lienzo.append(d);
+    const v = $("video", d); if (v) { v.muted = !G.sonido; await Promise.race([v.play().catch(() => { v.muted = true; return v.play().catch(() => {}); }), espera(2500)]); } d.classList.add("ver");
+    await Promise.race([espera(max), new Promise((r) => { G.corta = r; }), v ? new Promise((r) => { v.onended = r; }) : espera(max)]); G.corta = null;
+    if (v) for (let i = 8; i >= 0 && v.isConnected; i--) { v.volume = i / 8; await espera(35); } d.classList.remove("ver"); setTimeout(() => d.remove(), 460);
   }
-  const ordenadas = (catId) => (G.resultados[catId] || []).slice().sort((a, b) => b.puntos - a.puntos || b.primeros - a.primeros);
-  const nom = (cat, id) => (cat.nominados || []).find((n) => n.id === id) || { titulo: id };
 
-  // ---------- piezas ----------
-  const ESTATUA = `<svg class="estatua" viewBox="0 0 120 200" aria-hidden="true"><defs><linearGradient id="go" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7b3"/><stop offset=".5" stop-color="#e0a84a"/><stop offset="1" stop-color="#7d4f17"/></linearGradient></defs>
-    <circle cx="60" cy="16" r="11" fill="url(#go)"/><path fill="url(#go)" d="M60 30c-6 0-9 4-10 9L28 8c-2-3-6-1-5 2l20 40c2 5 4 9 5 14l2 46h20l2-46c1-5 3-9 5-14l20-40c1-3-3-5-5-2L70 39c-1-5-4-9-10-9z"/>
-    <path fill="url(#go)" d="M50 112h20l4 40H46z" opacity=".9"/><path fill="url(#go)" d="M34 156h52l6 14H28zM22 174h76v16H22z"/></svg>`;
-  const SOBRE = `<svg class="sobre" viewBox="0 0 120 84"><defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe7b3"/><stop offset="1" stop-color="#b47a2a"/></linearGradient></defs>
-    <rect x="2" y="2" width="116" height="80" rx="6" fill="url(#gs)"/><path d="M2 8l58 42 58-42" fill="none" stroke="#7d4f17" stroke-width="4"/><circle cx="60" cy="50" r="10" fill="#9c2a1f"/></svg>`;
-  const HACES = '<div class="haces"></div><div class="haces b"></div>';
-  const media = (cat, n, ganador) => {
-    if (cat.tipo !== "juego" && n.imagen) return `<div class="m foto"><img src="${esc(n.imagen)}" alt=""></div>`;
-    if (cat.tipo === "juego") return `<div class="m juego"${n.fondo ? ` style="background:${esc(n.fondo)}"` : ""}><img src="${esc(n.imagen)}" alt=""></div>`;
-    if (!n.video) return "";
-    return ganador ? `<div class="m"><video src="${esc(n.video)}" playsinline preload="auto"></video></div>`
-      : `<div class="m"><video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} muted loop playsinline autoplay preload="auto"></video></div>`;
-  };
-
-  const ESCENAS = {
-    intro: () => `<div class="esc">${HACES}${ESTATUA.replace('class="estatua"', 'class="estatua sube"')}
-      <div class="moty ancha oro">${"MOTY".split("").map((l, i) => `<span style="animation-delay:${1 + i * .14}s">${l}</span>`).join("")}</div>
-      <div class="sub esp a" style="animation-delay:1.9s">Míticos of the year</div>
-      <div class="a" style="animation-delay:2.3s"><span class="anio esp">2026</span></div>
-      <div class="linea" style="animation-delay:2.5s"></div>
-      <div class="desc-cat a" style="animation-delay:2.9s">La gala de los premios del año</div></div>`,
-    titulo: (p, cat) => `<div class="esc">${HACES}
-      <div class="num-cat esp a">${cat.principal ? "La categoría reina" : `Categoría ${p.n} de ${p.total}`}</div>
-      <div class="nombre-cat ancha oro barrido ${cat.nombre.length > 18 ? "largo" : ""}" style="animation-delay:.35s">${esc(cat.nombre)}</div>
-      <div class="linea" style="animation-delay:1.1s"></div>
-      <div class="desc-cat a" style="animation-delay:1.5s">${esc(cat.descripcion || "")}</div></div>`,
-    nominados: (p, cat) => {
-      const ns = cat.nominados, n = ns.length, clase = n > 12 ? "muchisimos siete" : n > 8 ? "muchisimos" : n > 6 ? "muchos" : "n" + n;
-      return `<div class="esc"><div class="cab-nom"><div class="esp a">Los nominados</div><h2 class="ancha oro a" style="animation-delay:.15s">${esc(cat.nombre)}</h2></div>
-        <div class="rejilla ${clase}">${ns.map((x, i) => `<div class="tarjeta zoom" style="animation-delay:${.6 + i * (n > 6 ? .22 : .45)}s">${media(cat, x)}
-          <div class="t">${esc(x.titulo)}${x.juego || x.mes ? `<small>${esc([x.juego, x.mes].filter(Boolean).join(" · "))}</small>` : ""}</div></div>`).join("")}</div></div>`;
-    },
-    suspense: (p, cat) => {
-      const frase = "es para...";
-      return `<div class="esc oscuro">${HACES}<div class="y-el esp a">Y el MOTY a</div>
-        <div class="suspense-cat ancha oro zoom" style="animation-delay:.5s">${esc(cat.nombre)}</div>
-        <div class="es-para ancha">${frase.split("").map((l, i) => `<span style="animation-delay:${1.6 + i * .12}s">${l === " " ? "&nbsp;" : l}</span>`).join("")}</div>
-        <div class="a" style="animation-delay:2.6s">${SOBRE}</div></div>`;
-    },
-    ganador: (p, cat) => {
-      const f = ordenadas(cat.id);
-      if (!f.length) return `<div class="esc">${HACES}<div class="esp a">${esc(cat.nombre)}</div><h1 class="ancha oro zoom" style="font-size:110px">Sin votos</h1></div>`;
-      const g = nom(cat, f[0].nominado), m = media(cat, g, true);
-      return `<div class="esc"><div class="flash"></div>${HACES}
-        <div class="gan ${m ? "" : "sin-media"}">${m ? `<div class="zoom" style="animation-delay:.2s">${m}</div>` : ""}
-          <div><span class="etiqueta esp a" style="animation-delay:.5s">Ganador</span>
-            <div class="cat-peq esp a" style="animation-delay:.7s">${esc(cat.nombre)}</div>
-            <h1 class="ancha oro zoom" style="animation-delay:.9s;font-size:${m ? (g.titulo.length > 22 ? 50 : g.titulo.length > 12 ? 64 : 92) : 120}px">${esc(g.titulo)}</h1>
-            ${g.juego ? `<div class="desc-cat a" style="animation-delay:1.2s;font-size:30px;margin-top:14px">${esc(g.juego)}</div>` : ""}
-            <div class="pts a" style="animation-delay:1.5s">${f[0].puntos} puntos · ${f[0].primeros} ${f[0].primeros === 1 ? "voto" : "votos"} como 1º</div></div></div></div>`;
-    },
-    tabla: (p, cat) => {
-      const f = ordenadas(cat.id).slice(0, 5), max = (f[0] && f[0].puntos) || 1;
-      return `<div class="esc">${HACES}<div class="esp a" style="font-size:26px;color:var(--gold)">Así ha quedado</div>
-        <h2 class="ancha oro a" style="font-size:72px;margin:14px 0 0;animation-delay:.15s">${esc(cat.nombre)}</h2>
-        <div class="tabla-g">${f.map((r, i) => `<div class="fila ${i ? "" : "primera"}" style="animation-delay:${.5 + (f.length - 1 - i) * .35}s">
-          <div class="p">${i + 1}º</div><div class="b"><i data-w="${(100 * r.puntos) / max}"></i><span>${esc(nom(cat, r.nominado).titulo)}</span></div>
-          <div class="v" data-pts="${r.puntos}">0<small>pts</small></div></div>`).join("") || '<p class="desc-cat">Nadie votó esta categoría.</p>'}</div></div>`;
-    },
-    final: () => {
-      const vistas = [...new Set(pasos.filter((p) => p.cat).map((p) => p.cat))];
-      return `<div class="esc">${HACES}<div class="esp a" style="font-size:28px;color:var(--gold)">Los ganadores</div>
-        <h1 class="ancha oro zoom" style="font-size:120px;margin:10px 0 0">MOTY 2026</h1>
-        <div class="ganadores">${vistas.map((id, i) => { const c = cats[id], f = ordenadas(id); return `<div style="animation-delay:${.8 + i * .18}s"><small>${esc(c.nombre)}</small><b>${f.length ? esc(nom(c, f[0].nominado).titulo) : "—"}</b></div>`; }).join("")}</div>
-        <div class="desc-cat a" style="animation-delay:${1.2 + vistas.length * .18}s;margin-top:44px">Gracias por un año mítico. Nos vemos en 2027.</div></div>`;
-    },
-  };
-
-  // ---------- ir a un paso ----------
+  // ================================================================ ir a un paso
   async function irA(i) {
-    i = Math.max(0, Math.min(pasos.length - 1, i));
-    if (i === G.paso || G.cargando) return;
-    G.cargando = true;
-    const p = pasos[i], cat = cats[p.cat];
-    if (p.t === "ganador" || p.t === "tabla") await cargarResultados(p.cat);
-    if (p.t === "final") await Promise.all([...new Set(pasos.filter((x) => x.cat).map((x) => x.cat))].map(cargarResultados));
-    const vieja = lienzo.querySelector(".esc");
-    if (vieja) { vieja.classList.add("sale"); lienzo.querySelectorAll("video").forEach((v) => v.pause()); await espera(420); }
-    G.paso = i;
-    lienzo.innerHTML = ESCENAS[p.t](p, cat);
-    G.cargando = false;
-    pintarHud();
-    // efectos de cada escena
-    if (p.t === "suspense") SFX.redoble(); else SFX.parar();
-    if (p.t === "ganador") { SFX.impacto(); confeti(); const v = lienzo.querySelector(".gan video"); if (v) { v.muted = !G.sonido; setTimeout(() => v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }), 1200); } }
-    else if (p.t !== "suspense") SFX.whoosh();
-    if (p.t === "tabla") setTimeout(() => {
-      lienzo.querySelectorAll(".fila").forEach((fila) => {
-        const d = parseFloat(fila.style.animationDelay) * 1000 + 300;
-        setTimeout(() => { fila.querySelector("i").style.width = fila.querySelector("i").dataset.w + "%"; contar(fila.querySelector(".v")); }, d);
-      });
-    }, 50);
+    i = Math.max(0, Math.min(pasos.length - 1, i)); if (i === G.paso) return; if (G.ocupado) { G.pendiente = i; return; } G.ocupado = true; G.vez = (G.vez || 0) + 1; const vez = G.vez;
+    const p = pasos[i], c = p.cat && categoria(p.cat), antes = pasos[G.paso]; G.corta?.();
+    try {
+      if (p.t === "ganador" || p.t === "tabla" || p.t === "final") { const q = async () => { G.r = agrupar(await API.resultados()); }; await q(); for (let k = 0; k < 5 && p.cat && !(G.r[p.cat] || []).length; k++) { await espera(600); await q(); } }
+      if (p.t === "ganador" && antes?.t === "suspense") { para("redoble", .5); toca("sobre"); $(".g-sus")?.classList.add("abre"); await espera(900); } else { const v = $(".esc", lienzo); if (v) { v.classList.add("sale"); $$("video", lienzo).forEach((x) => x.pause()); await espera(360); } }
+    } catch (e) { /* se sigue con lo que haya */ }
+    G.paso = i; lienzo.innerHTML = H[p.t](p, c); G.ocupado = false; pintaHud(); if (p.t !== "suspense") para("redoble"); if (p.t !== "ganador" && p.t !== "tabla") para("ganador", 1.2);
+    if (p.t === "intro") { luces([0, 0, 0, 0, 0], 1); if (E?.listo && G.arrancada) { E.encender(TODO); setTimeout(() => { if (G.vez === vez) E.deriva = 1; }, 3000); toca("luces"); } }
+    else if (p.t === "titulo") { plano.classList.remove("ver"); void plano.offsetWidth; plano.style.backgroundImage = `url(${imagen(c)})`; plano.classList.add("ver"); foco.classList.remove("ver"); velo.style.opacity = 0; toca("paso", { vol: .8 }); }
+    else if (p.t === "nominados") {
+      luces([.03, .04, .10, .15, .75], 900, .34, true); toca("paso", { vol: .7 });
+      if (c.tipo !== "juego") { const g = $(".g-nom", lienzo); g.style.visibility = "hidden"; for (const n of c.nominados) { if (G.vez !== vez || G.salta === vez) break; if (n.video || n.imagen) await enGrande(c, n, n.video ? 6500 : 4200); } if (G.vez !== vez) return siguiente(); g.style.visibility = ""; $$(".tarjeta", g).forEach((t) => { t.style.animation = "none"; void t.offsetWidth; t.style.animation = ""; }); G.salta = vez; } }
+    else if (p.t === "suspense") { luces([0, 0, 1.35, .35, .10], 1500); toca("redoble", { vol: .85, bucle: true, sube: 7 }); }
+    else if (p.t === "ganador") { luces([1.5, 1.9, 2.4, 2.2, 2.6], 60); setTimeout(() => { if (G.vez === vez) luces([.16, .24, .9, .7, 1.15], 1600, .30, true); }, 260); toca("ganador"); confeti(); $$("[data-cabe]", lienzo).forEach(cabe); setTimeout(() => $$("[data-cuenta]", lienzo).forEach((e) => cuenta(e, 0, +e.dataset.cuenta)), 1000); const v = $("video", lienzo); if (v) setTimeout(() => { v.muted = !G.sonido; v.volume = .9; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }, 3200); }
+    else if (p.t === "tabla") { luces([.05, .07, .5, .35, .95], 1200, .46, true); toca("paso", { vol: .6 }); await espera(900); if (G.vez !== vez) return siguiente(); const hayP = $$(".b-p[data-w]", lienzo).some((x) => +x.dataset.w); if (hayP) { $$(".b-p[data-w]", lienzo).forEach((x) => { x.style.width = x.dataset.w + "%"; }); $$(".v", lienzo).forEach((x) => cuenta(x, 0, +x.dataset.p)); await espera(2100); if (G.vez !== vez) return siguiente(); } $$(".b-j[data-w]", lienzo).forEach((x) => { x.style.width = x.dataset.w + "%"; }); $$(".v", lienzo).forEach((x) => cuenta(x, hayP ? +x.dataset.p : 0, +x.dataset.t)); }
+    else if (p.t === "final") { luces([.2, .3, .9, .8, 1.2], 2200, .42, true); toca("ganador", { vol: .7 }); confeti(); }
+    siguiente();
   }
-  function contar(el) {
-    const fin = +el.dataset.pts, t0 = performance.now();
-    (function f(t) { const k = Math.min(1, (t - t0) / 1200); el.innerHTML = Math.round(fin * (1 - Math.pow(1 - k, 3))) + "<small>pts</small>"; if (k < 1) requestAnimationFrame(f); })(t0);
-  }
+  function siguiente() { if (G.pendiente != null) { const i = G.pendiente; G.pendiente = null; irA(i); } }
 
-  // ---------- mando: teclado aquí o botones en Admin (se sincroniza) ----------
+  // ================================================================ mando: teclado aquí o el Panel en el móvil
   async function mover(d) {
-    const i = Math.max(0, Math.min(pasos.length - 1, G.paso + d));
-    if (G.admin && !DEMO) {
-      G.propio = Date.now();
-      const cambios = { gala_paso: i };
-      const p = pasos[i];
-      if (p.t === "ganador" && !(G.ajustes?.categorias_reveladas || []).includes(p.cat)) cambios.categorias_reveladas = [...(G.ajustes?.categorias_reveladas || []), p.cat];
-      const { error } = await sb.from("ajustes").update(cambios).eq("id", 1);
-      if (!error) G.ajustes = { ...G.ajustes, ...cambios };
-    }
+    const i = Math.max(0, Math.min(pasos.length - 1, G.paso + d)); if (d > 0 && pasos[G.paso]?.t === "nominados" && G.corta && G.salta !== G.vez) { G.salta = G.vez; G.corta(); return; }   // primero, saltar a la rejilla
+    if (G.admin && !DEMO) { G.propio = Date.now(); const c = { gala_paso: i }, p = pasos[i]; if (p.t === "ganador" && !S.ajustes.categorias_reveladas.includes(p.cat)) c.categorias_reveladas = [...S.ajustes.categorias_reveladas, p.cat]; await API.cambiarAjustes(c); }
+    else if (DEMO) { const p = pasos[i]; if (p.t === "ganador") await API.cambiarAjustes({ categorias_reveladas: [...S.ajustes.categorias_reveladas, p.cat] }); }
     irA(i);
   }
   addEventListener("keydown", (e) => {
-    quitarPortada();
-    if (["ArrowRight", " ", "PageDown", "Enter"].includes(e.key)) { e.preventDefault(); mover(1); }
-    else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); mover(-1); }
-    else if (e.key.toLowerCase() === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); }
-    else if (e.key.toLowerCase() === "h") { hud.hidden = !hud.hidden; pintarHud(); }
-    else if (e.key.toLowerCase() === "m") { G.sonido = !G.sonido; if (!G.sonido) SFX.parar(); pintarHud(); }
+    if (!G.arrancada) { if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); arranca(); } return; } const k = e.key.toLowerCase();
+    if (["arrowright", " ", "pagedown", "enter"].includes(k)) { e.preventDefault(); mover(1); } else if (["arrowleft", "pageup", "backspace"].includes(k)) { e.preventDefault(); mover(-1); }
+    else if (k === "f") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}); } else if (k === "h") { hud.hidden = !hud.hidden; pintaHud(); }
+    else if (k === "m") { G.sonido = !G.sonido; if (A.sal) A.sal.gain.value = G.sonido ? 1 : 0; $$("video", lienzo).forEach((v) => { if (!v.loop) v.muted = !G.sonido; }); pintaHud(); }
+    else if (k === "escape") G.corta?.(); else if (/^[1-9]$/.test(k) && pasos[G.paso]?.t === "nominados" && !G.corta) { const c = categoria(pasos[G.paso].cat), n = c.nominados[+k - 1]; if (n && (n.video || n.imagen) && c.tipo !== "juego") enGrande(c, n, 18e4); }
   });
-  function quitarPortada() { audio(); document.getElementById("empezar").classList.add("fuera"); }
-  document.getElementById("empezar").addEventListener("click", quitarPortada);
-  function pintarHud() {
-    if (hud.hidden) return; const p = pasos[G.paso] || {};
-    hud.innerHTML = `Paso ${G.paso + 1}/${pasos.length}: <b>${window.MOTY_PASO_NOMBRE[p.t] || ""}</b> ${p.cat ? "· " + esc(cats[p.cat].nombre) : ""}<br>
-      ${DEMO ? "Modo prueba" : G.admin ? "Mandas tú (también desde Admin en el móvil)" : "Sigue al mando de Admin"} · Sonido ${G.sonido ? "sí" : "no"} (M) · H oculta esto`;
-  }
+  function pintaHud() { if (hud.hidden) return; const p = pasos[G.paso] || {}; hud.innerHTML = `Paso ${G.paso + 1} de ${pasos.length}: <b>${esc(window.MOTY_PASO_NOMBRE[p.t] || "")}</b>${p.cat ? ", " + esc(categoria(p.cat).nombre) : ""}<br>${DEMO ? "Modo prueba" : G.admin ? "Mandas tú, aquí o desde el Panel en el móvil." : "Sigue al Panel de Javier."} Sonido ${G.sonido ? "encendido" : "apagado"}. Pulsa H para ocultar esto.`; }
+  async function arranca() { if (G.arrancada) return; G.arrancada = true; $("#empezar").classList.add("fuera"); await sonido(); const i = Math.max(0, G.paso); G.paso = -1; irA(i); }
+  $("#empezar").onclick = arranca;
 
-  // ---------- arranque ----------
   (async function () {
-    if (!DEMO) {
-      const { data } = await sb.auth.getSession();
-      const email = data.session?.user?.email?.toLowerCase();
-      if (email) { const { data: v } = await sb.from("votantes").select("es_admin").eq("email", email).maybeSingle(); G.admin = !!v?.es_admin; }
-      const leer = async () => {
-        const { data: a } = await sb.from("ajustes").select("*").eq("id", 1).maybeSingle();
-        if (a && Date.now() - G.propio > 2500) { G.ajustes = a; const i = a.gala_paso ?? 0; if (i !== G.paso && !G.cargando) irA(i); }
-      };
-      await leer(); setInterval(leer, 1000);
-      if (G.paso < 0) irA(0);
-    } else irA(0);
+    try { E = new window.Escenario(foco, { version: V, foco: [.5, .3], orientacion: "h" }); await E.cargar(); } catch (e) { foco.remove(); }
+    await API.ajustes(); await API.nombresJurado(); try { await API.sesion(); G.admin = !!S.ficha?.es_admin; } catch (e) { /* sin sesión: solo mira */ } pasos = window.MOTY_PASOS();
+    const leer = async () => { if (Date.now() - G.propio < 2500) return; const n = S.ajustes.categorias_ocultas.join(); await API.ajustes(); if (S.ajustes.categorias_ocultas.join() !== n) pasos = window.MOTY_PASOS(); const i = S.ajustes.gala_paso ?? 0; if (i !== G.paso && G.arrancada) irA(i); };
+    G.paso = DEMO ? 0 : S.ajustes.gala_paso || 0; if (!DEMO) setInterval(leer, 1000);
+    addEventListener("beforeunload", () => E?.quitar());
   })();
 })();
