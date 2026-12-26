@@ -37,6 +37,7 @@ Si cambias los nominados de una categoría que ya tiene votos, borra sus votos d
 ## Por dentro
 
 - `supabase.sql` crea la base de datos y `actualizar-2.sql` añade el jurado, el reparto, el voto definitivo y los resultados en directo.
+- `.github/workflows/despertador.yml` consulta la base de datos cuatro veces al día para que Supabase no la ponga en pausa por falta de uso.
 - `privacidad.html` dice qué datos se guardan. Google la pide para dejar entrar a cualquiera con su cuenta.
 - `config.js` lleva la dirección de Supabase y el ID de cliente de Google (los dos son públicos).
 - `datos.js` habla con Supabase, `app.js` es la web, `gala.js` la gala y `escenario.js` las luces de la portada.
