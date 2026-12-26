@@ -151,6 +151,7 @@
             <label for="codigo">¿Te ha llegado un código?</label><div class="campo"><input id="codigo" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8"><button class="linea" type="submit">Entrar</button></div>
             <p class="error" id="e-codigo" role="alert" hidden></p><button type="button" class="enlace" id="otro">Usar otro correo</button></form>
         ${g ? "</details>" : "</div>"}
+        <p class="ayuda">Se guardan tu correo, tu nombre y tus votos, y nada más. <a href="privacidad.html">Privacidad</a></p>
       </div></section>`;
     if (DEMO) $("#g-demo").onclick = async () => { await API.google(); await trasEntrar(); };
     else if (g) Google.boton($("#g-boton")).catch((e) => { $("#g-boton").innerHTML = ""; errorEn("#e-google", e.message); $(".con-correo").open = true; });

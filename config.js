@@ -8,7 +8,7 @@ window.CONFIG = {
 
   // Entrar con Google: el "ID de cliente" de Google Cloud (es público, no es una contraseña).
   // Mientras esté vacío, el botón de Google no sale y se entra con el correo.
-  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_ID: "920142845505-ehdajhhcafrne2ebm398r5lsqsapo6s3.apps.googleusercontent.com",
 
   // Fecha y hora de la gala y del cierre (formato AAAA-MM-DDTHH:MM). null = sin fecha.
   FECHA_GALA: null,          // ej: "2027-01-03T21:00"
