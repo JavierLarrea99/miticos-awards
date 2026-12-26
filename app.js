@@ -276,7 +276,8 @@
   }
 
   function mediaNominado(cat, n, enGanador) {
-    if (cat.tipo === "juego" || n.imagen) return `<div class="media juego"><img src="${esc(n.imagen)}" alt="${esc(n.titulo)}" loading="lazy"></div>`;
+    if (cat.tipo !== "juego" && n.imagen) return `<a class="media foto" href="${esc(n.imagen)}" target="_blank" rel="noopener" aria-label="Ver en grande: ${esc(n.titulo)}"><img src="${esc(n.imagen)}" alt="${esc(n.titulo)}" loading="lazy"></a>`;
+    if (cat.tipo === "juego") return `<div class="media juego"${n.fondo ? ` style="background:${esc(n.fondo)}"` : ""}><img src="${esc(n.imagen)}" alt="${esc(n.titulo)}" loading="lazy"></div>`;
     if (enGanador) return `<div class="media"><video src="${esc(n.video)}" poster="${esc(n.poster || "")}" controls playsinline preload="metadata"></video></div>`;
     return `<div class="media" data-video="${esc(n.video)}">
       ${n.poster ? `<img class="poster" src="${esc(n.poster)}" alt="" loading="lazy">` : ""}

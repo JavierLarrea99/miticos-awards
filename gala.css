@@ -55,7 +55,7 @@ html, body { margin: 0; height: 100%; background: #000; color: var(--text); font
 /* nominados */
 .cab-nom { position: absolute; top: 60px; left: 0; right: 0; }
 .cab-nom .esp { font-size: 26px; color: var(--gold); }
-.cab-nom h2 { font-size: 62px; margin: 14px 0 0; }
+.cab-nom h2 { font-size: 62px; margin: 8px 0 0; line-height: 1.25; }
 .rejilla { display: grid; gap: 28px; width: 100%; margin-top: 140px; }
 .rejilla.n2 { grid-template-columns: repeat(2, 640px); justify-content: center; }
 .rejilla.n3, .rejilla.n6, .rejilla.n5 { grid-template-columns: repeat(3, 520px); justify-content: center; }
@@ -89,6 +89,8 @@ html, body { margin: 0; height: 100%; background: #000; color: var(--text); font
 .gan .m { aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; border: 2px solid var(--gold); box-shadow: 0 0 80px rgba(255, 170, 70, .45), 0 30px 80px rgba(0, 0, 0, .7); }
 .gan .m video, .gan .m img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gan .m.juego { background: #e9e2d2; display: grid; place-items: center; }
+.tarjeta .m.foto, .gan .m.foto { display: block; position: relative; }
+.tarjeta .m.foto img, .gan .m.foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .gan .m.juego img { width: 80%; height: 80%; object-fit: contain; }
 .gan .cat-peq { font-size: 26px; color: var(--muted); margin: 26px 0 10px; }
 .gan h1 { font-size: 92px; margin: 0; overflow-wrap: anywhere; }
@@ -121,5 +123,6 @@ html, body { margin: 0; height: 100%; background: #000; color: var(--text); font
 #empezar small { color: #999; }
 #empezar.fuera { display: none; }
 .rejilla.muchisimos { grid-template-columns: repeat(6, 262px); justify-content: center; gap: 22px; margin-top: 200px; }
+.rejilla.siete { grid-template-columns: repeat(7, 232px); }
 .rejilla.muchisimos .tarjeta .m { aspect-ratio: 4 / 3; }
 .rejilla.muchisimos .tarjeta .t { font-size: 19px; padding: 12px 14px 14px; }

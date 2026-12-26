@@ -100,7 +100,8 @@
     <rect x="2" y="2" width="116" height="80" rx="6" fill="url(#gs)"/><path d="M2 8l58 42 58-42" fill="none" stroke="#7d4f17" stroke-width="4"/><circle cx="60" cy="50" r="10" fill="#9c2a1f"/></svg>`;
   const HACES = '<div class="haces"></div><div class="haces b"></div>';
   const media = (cat, n, ganador) => {
-    if (cat.tipo === "juego" || n.imagen) return `<div class="m juego"><img src="${esc(n.imagen)}" alt=""></div>`;
+    if (cat.tipo !== "juego" && n.imagen) return `<div class="m foto"><img src="${esc(n.imagen)}" alt=""></div>`;
+    if (cat.tipo === "juego") return `<div class="m juego"${n.fondo ? ` style="background:${esc(n.fondo)}"` : ""}><img src="${esc(n.imagen)}" alt=""></div>`;
     if (!n.video) return "";
     return ganador ? `<div class="m"><video src="${esc(n.video)}" playsinline preload="auto"></video></div>`
       : `<div class="m"><video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} muted loop playsinline autoplay preload="auto"></video></div>`;
@@ -119,7 +120,7 @@
       <div class="linea" style="animation-delay:1.1s"></div>
       <div class="desc-cat a" style="animation-delay:1.5s">${esc(cat.descripcion || "")}</div></div>`,
     nominados: (p, cat) => {
-      const ns = cat.nominados, n = ns.length, clase = n > 8 ? "muchisimos" : n > 6 ? "muchos" : "n" + n;
+      const ns = cat.nominados, n = ns.length, clase = n > 12 ? "muchisimos siete" : n > 8 ? "muchisimos" : n > 6 ? "muchos" : "n" + n;
       return `<div class="esc"><div class="cab-nom"><div class="esp a">Los nominados</div><h2 class="ancha oro a" style="animation-delay:.15s">${esc(cat.nombre)}</h2></div>
         <div class="rejilla ${clase}">${ns.map((x, i) => `<div class="tarjeta zoom" style="animation-delay:${.6 + i * (n > 6 ? .22 : .45)}s">${media(cat, x)}
           <div class="t">${esc(x.titulo)}${x.juego || x.mes ? `<small>${esc([x.juego, x.mes].filter(Boolean).join(" · "))}</small>` : ""}</div></div>`).join("")}</div></div>`;

@@ -10,6 +10,8 @@
 //      poster: "clips/clip-del-ano/c1.jpg", juego: "Lethal Company", mes: "Marzo" }
 //  Nominado de tipo juego:
 //    { id: "lethal", titulo: "Lethal Company", imagen: "img/juegos/lethal-company.png" }
+//  Nominado de tipo foto (fotos y personajes):
+//    { id: "f1", titulo: "La primera noche", imagen: "img/fotos/f1.jpg", juego: "Minecraft", mes: "Marzo" }
 // =============================================================
 window.MITICOS = {
   categorias: [
@@ -45,6 +47,8 @@ window.MITICOS = {
         { id: "strikers-club", titulo: "Strikers Club", imagen: "img/juegos/strikers-club.png" },
         { id: "rocket-league", titulo: "Rocket League", imagen: "img/juegos/rocket-league.png" },
         { id: "final-paradox", titulo: "Final Paradox", imagen: "img/juegos/final-paradox.png" },
+        { id: "peak", titulo: "PEAK", imagen: "img/juegos/peak.png", fondo: "#1f4a63" },
+        { id: "hypixel", titulo: "Hypixel", imagen: "img/juegos/hypixel.png" },
       ],
     },
     { id: "fail-0-iq", nombre: "Mayor troleada / Fail 0 IQ", descripcion: "Cuando el cerebro se queda en el lobby.", tipo: "clip", nominados: [] },
@@ -55,5 +59,7 @@ window.MITICOS = {
     { id: "mayor-tilteo", nombre: "Mayor tilteo", descripcion: "Cuando alguien perdió la paciencia (y el teclado).", tipo: "clip", nominados: [] },
     { id: "fuera-de-contexto", nombre: "Mejor clip fuera de contexto", descripcion: "Mejor no preguntar.", tipo: "clip", nominados: [] },
     { id: "frase-meme", nombre: "Mejor frase meme del año", descripcion: "La frase que hemos repetido mil veces.", tipo: "clip", nominados: [] },
+    { id: "personaje-del-ano", nombre: "Mejor personaje del año", descripcion: "Sin él, 2026 no habría sido lo mismo.", tipo: "foto", nominados: [] },
+    { id: "foto-nostalgica", nombre: "Mejor foto nostálgica del año", descripcion: "La que miraremos dentro de diez años.", tipo: "foto", nominados: [] },
   ],
 };
