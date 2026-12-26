@@ -27,7 +27,7 @@ Web: https://javierlarrea99.github.io/miticos-awards/
 ## Cambiar nominados
 
 Están en `nominados.js`. Clips en `clips/<categoria>/` (MP4 720p, menos de 25 MB) y fotos en `img/fotos/`. Los personajes van en `img/personajes/`, en vertical (800×1000), dentro de la ventanilla del tren.
-Una categoría con menos de 3 nominados sale como «Próximamente».
+Una categoría con menos de 3 nominados sale como «Próximamente», o con lo que pongas en `estado` (por ejemplo, «En proceso»).
 En los clips, `desde` y `dura` son el trozo (segundo de inicio y duración) que sale en la gala al presentar a los nominados. En la web se ve entero.
 Si cambias los nominados de una categoría que ya tiene votos, borra sus votos desde Panel → Categorías para que todos puedan votar otra vez.
 

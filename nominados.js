@@ -162,7 +162,7 @@ window.MITICOS = {
         { id: "la-falla", titulo: "La falla", video: "clips/2026/la-falla.mp4", poster: "clips/2026/la-falla.webp", juego: "Strikers Club", desde: 4.5, dura: 9 },
       ],
     },
-    { id: "frase-meme", fondo: "ty", nombre: "Mejor frase meme del año", descripcion: "La frase que hemos repetido mil veces.", tipo: "clip", nominados: [] },
+    { id: "frase-meme", fondo: "ty", nombre: "Mejor frase meme del año", descripcion: "La frase que hemos repetido mil veces.", tipo: "clip", estado: "En proceso", nominados: [] },
     { id: "personaje-del-ano", fondo: "placa", nombre: "Mejor personaje del año", descripcion: "Sin él, 2026 no habría sido lo mismo.", tipo: "personaje",
       nominados: [
         { id: "among-us", titulo: "Among Us", imagen: "img/personajes/among-us.webp", juego: "Left 4 Dead 2" },

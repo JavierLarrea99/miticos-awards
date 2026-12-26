@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { C, S, API, DEMO, PUNTOS, esc, num, ord, visibles, lista, votables, categoria, nominado, maxTop, revelada, correo, agrupar, empate } = window.MOTY;
-  const V = "11";
+  const V = "12";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const app = $("#app");
   const foto = (n) => `img/escena/p-${n}.webp?v=${V}`;
@@ -82,7 +82,7 @@
   function filaPrograma(c) {
     const si = lista(c), v = S.votos[c.id];
     const dentro = `<img class="fila-foto" src="${foto(c.fondo)}" alt="" loading="lazy"><span class="fila-texto"><span class="fila-nombre">${esc(c.nombre)}</span><span class="fila-desc">${esc(c.descripcion || "")}</span></span>
-      <span class="fila-estado ${v?.length ? "votada" : ""}">${v?.length ? icono("hecho") + "Votada" : si ? plural(c.nominados.length, "nominado", "nominados") : "Próximamente"}</span>`;
+      <span class="fila-estado ${v?.length ? "votada" : ""}">${v?.length ? icono("hecho") + "Votada" : si ? plural(c.nominados.length, "nominado", "nominados") : esc(c.estado || "Próximamente")}</span>`;
     return si ? `<a class="fila ${c.principal ? "principal" : ""}" data-cat="${esc(c.id)}" href="#/votar/${esc(c.id)}">${dentro}</a>` : `<div class="fila cerrada ${c.principal ? "principal" : ""}" data-cat="${esc(c.id)}">${dentro}</div>`;
   }
   function vistaCat(c, i) {
@@ -197,7 +197,7 @@
         const v = (S.votos[c.id] || []).map((id) => nominado(c, id)).filter(Boolean), media = abierta() && borrador(c).length, im = v[0] && (v[0].poster || v[0].imagen);
         const cuerpo = `<span class="lv-foto ${v[0] ? { juego: "logo", personaje: "cara" }[c.tipo] || "" : ""}" ${v[0]?.fondo ? `style="background:${esc(v[0].fondo)}"` : ""}><img src="${esc(im || foto(c.fondo))}" alt="" loading="lazy"></span>
           <span class="lv-texto"><span class="fila-nombre">${esc(c.nombre)}</span><span class="fila-desc">${v.length ? `Tu 1.º es <b>${esc(v[0].titulo)}</b>` : media ? "Tu top está a medias. Entra y envíalo para que cuente." : esc(c.descripcion || "")}</span></span>
-          <span class="fila-estado ${v.length ? "votada" : media ? "sin-enviar" : ""}">${!lista(c) ? "Próximamente" : v.length ? icono("hecho") + "Votada" : !seVota(c) ? icono("candado") + "Cerrada" : media ? "Sin enviar" : "Sin votar"}</span>`;
+          <span class="fila-estado ${v.length ? "votada" : media ? "sin-enviar" : ""}">${!lista(c) ? esc(c.estado || "Próximamente") : v.length ? icono("hecho") + "Votada" : !seVota(c) ? icono("candado") + "Cerrada" : media ? "Sin enviar" : "Sin votar"}</span>`;
         return `<li>${lista(c) ? `<a class="fila" href="#/votar/${esc(c.id)}">${cuerpo}</a>` : `<div class="fila cerrada">${cuerpo}</div>`}</li>`; }).join("")}</ul></section>`;
   }
 
