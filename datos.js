@@ -80,15 +80,24 @@ window.MOTY = (function () {
   };
 
   // ---------- recuento agrupado por categoría ----------
+  /** qué parte de los votos puso a alguien el primero, con los mismos pesos que la nota (jurado y público) */
+  function apoyo(f) {
+    const j = +f.votos_jurado || 0, p = f.cuenta_publico ? +f.votos_publico || 0 : 0, pj = !j ? 0 : p ? S.ajustes.peso_jurado : 100;
+    return (j ? pj * f.primeros_jurado / j : 0) + (p ? (100 - pj) * f.primeros_publico / p : 0);
+  }
   function agrupar(filas) {
     const r = {};
     (filas || []).forEach((f) => { (r[f.categoria] = r[f.categoria] || []).push({ ...f, nota: +f.nota, nota_jurado: +f.nota_jurado, nota_publico: +f.nota_publico }); });
-    for (const id in r) { const c = categoria(id); r[id] = r[id].filter((f) => c && nominado(c, f.nominado)).sort((a, b) => a.puesto - b.puesto || a.nominado.localeCompare(b.nominado)); }
+    for (const id in r) { const c = categoria(id); r[id] = r[id].filter((f) => c && nominado(c, f.nominado)).sort((a, b) => a.puesto - b.puesto || a.nominado.localeCompare(b.nominado));
+      const l = r[id]; l.forEach((f) => { f.apoyo = apoyo(f); });
+      const m = l.find((f) => f.apoyo > 50.001);                      // mayoría absoluta: gana directamente, sume lo que sume
+      if (m) { const antes = m.puesto; m.mayoria = (+m.votos_jurado || 0) + (m.cuenta_publico ? +m.votos_publico || 0 : 0) > 2; m.pasa = l.some((f) => f.nota > m.nota + .005); l.forEach((f) => { if (f !== m && f.puesto <= antes) f.puesto++; }); m.puesto = 1; l.sort((a, b) => a.puesto - b.puesto); }
+    }
     return r;
   }
 
   /** si dos empatan a nota pero uno queda por delante, se explica por qué */
-  const empate = (f) => f.length > 1 && f[1].puesto > 1 && Math.abs(f[0].nota - f[1].nota) < .006
+  const empate = (f) => f[0]?.pasa ? "Otro suma más puntos, pero gana quien fue el primero para más de la mitad." : f.length > 1 && !f[0].mayoria && f[1].puesto > 1 && Math.abs(f[0].nota - f[1].nota) < .006
     ? f[0].primeros_jurado !== f[1].primeros_jurado ? "Empatan a nota. Gana quien tiene más primeros puestos del jurado." : "Empatan a nota y en primeros puestos del jurado. Gana el favorito del público." : "";
 
   return { C, S, API, DEMO, venia, PUNTOS, esc, num, ord, espera, todas, visibles, lista, votables, categoria, nominado, maxTop, revelada, correo, agrupar, empate };

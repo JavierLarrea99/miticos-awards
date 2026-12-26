@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { C, S, API, DEMO, PUNTOS, esc, num, ord, visibles, lista, votables, categoria, nominado, maxTop, revelada, correo, agrupar, empate } = window.MOTY;
-  const V = "10";
+  const V = "11";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const app = $("#app");
   const foto = (n) => `img/escena/p-${n}.webp?v=${V}`;
@@ -101,11 +101,16 @@
         ${S.jurado.map((j) => `<div class="reparto-j" style="--p:${cada}"><b>${esc(j.nombre)}</b><span>${num(cada, cada % 1 ? 1 : 0)} %</span></div>`).join("")}
         <div class="reparto-p" style="--p:${100 - pj}"><b>El público</b><span>${100 - pj} %</span></div>
       </div>
-      <p class="reparto-nota">Si en una categoría votan menos de ${a.min_publico} personas del público, decide solo el jurado, con un ${num(solo, 0)} % cada uno. Si dos empatan, gana quien tenga más primeros puestos del jurado y, si siguen igual, el favorito del público.</p>
+      <p class="reparto-nota">Si en una categoría votan menos de ${a.min_publico} personas del público, decide solo el jurado, con un ${num(solo, 0)} % cada uno.</p>
       <div class="reglas-dos">
         <div><h3>Tu top 5 da puntos</h3><ol class="escalera">${PUNTOS.map((p, i) => `<li style="--p:${p}"><b>${p}</b><span>${ord(i)}</span></li>`).join("")}</ol></div>
+        <div class="reglas-texto"><h3>Quién gana</h3>
+          <p><b>Por mayoría absoluta</b>, si más de la mitad pone al mismo el primero. Gana directamente, aunque otro sume más puntos.</p>
+          <p><b>Por puntos</b>, si nadie llega a la mitad. Si dos empatan, gana quien tenga más primeros puestos del jurado y, si siguen igual, el favorito del público.</p></div>
         <div class="reglas-texto"><h3>Antes de votar</h3>
+          <p>Hay que completar el top para poder enviarlo. Así todos repartimos los mismos puntos.</p>
           <p>Entras con tu cuenta de Google o con tu correo. Cada cuenta vota una vez en cada categoría.</p>
+          <p>Cada persona ve a los nominados en un orden distinto, para que nadie gane por salir el primero.</p>
           <p>Las categorías van por separado. Vota en las que quieras y sáltate las demás: lo que votes cuenta igual.</p>
           <p>Cuando envías un voto ya no se puede cambiar. Antes de enviarlo te enseñamos tu top para que lo repases.</p>
           <p>Tu voto es secreto. En la web no se ve lo que ha votado nadie, tampoco desde el panel del organizador.</p></div>
@@ -202,17 +207,24 @@
     const src = n.poster || n.imagen; return src ? `<img ${cat.tipo === "personaje" ? 'class="m-cara" ' : ""}src="${esc(src)}" alt="" loading="lazy">` : `<img src="${foto(cat.fondo)}" alt="" loading="lazy">`;
   }
   const deQue = (n) => [n.juego, n.mes && n.mes.toLowerCase()].filter(Boolean).join(", ");
+  /** cada persona ve a los nominados en un orden distinto (siempre el mismo para ella), para que nadie gane por salir el primero */
+  function baraja(l, clave) {
+    let h = 2166136261; for (const c of clave) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+    const azar = () => { h = (h + 0x6D2B79F5) | 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }, r = l.slice();
+    for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(azar() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r;
+  }
   function vistaCategoria(id) {
     if (!S.ficha?.nombre) return pideEntrar();
     const cat = categoria(id), hay = votables(), idx = hay.findIndex((c) => c.id === id);
     if (!cat || idx < 0) { app.innerHTML = `<section class="aviso-pagina"><h1>${cat ? "Aún no hay nominados" : "Esa categoría no existe"}</h1><p>${cat ? `En cuanto estén los nominados de ${esc(cat.nombre)} podrás votar aquí.` : "Puede que se haya quitado de la lista."}</p><a class="linea" href="#/votar">Ver todas las categorías</a></section>`; return; }
+    const orden = baraja(cat.nominados, correo() + id);
     const M = maxTop(cat); let votada = !!S.votos[id]?.length, puede = porVotar(cat), sel = votada ? S.votos[id].filter((x) => nominado(cat, x)).slice(0, M) : puede ? borrador(cat) : [];
     const ant = hay[idx - 1], pos = hay[idx + 1], tras = hay.slice(idx + 1).find(porVotar), sigue = tras ? "#/votar/" + tras.id : "#/votar";
     app.innerHTML = `<section class="categoria ${puede ? "" : "solo-leer"}">
       <header class="cabeza cat-cabeza"><img src="${foto(cat.fondo)}" alt="" aria-hidden="true"><div>
         <a class="volver" href="#/votar">${icono("atras")}Tus votos</a><h1>${esc(cat.nombre)}</h1><p class="entradilla">${esc(cat.descripcion || "")}</p></div>
         <nav aria-label="Otras categorías">${ant ? `<a href="#/votar/${esc(ant.id)}" aria-label="Anterior: ${esc(ant.nombre)}">${icono("atras")}</a>` : ""}<span>${idx + 1} de ${hay.length}</span>${pos ? `<a href="#/votar/${esc(pos.id)}" aria-label="Siguiente: ${esc(pos.nombre)}">${icono("delante")}</a>` : ""}</nav></header>
-      <div class="mesa"><div class="nominados ${{ juego: "de-juegos", personaje: "de-personajes" }[cat.tipo] || ""}">${cat.nominados.map((n) => `
+      <div class="mesa"><div class="nominados ${{ juego: "de-juegos", personaje: "de-personajes" }[cat.tipo] || ""}">${orden.map((n) => `
         <article class="nominado" data-n="${esc(n.id)}"><div class="n-media">
           ${cat.tipo === "juego" ? `<button type="button" class="n-ver" data-elige tabindex="-1" aria-hidden="true">${mediaDe(cat, n)}</button>` : `<button type="button" class="n-ver" data-abre aria-label="${n.video ? "Ver" : "Ampliar"} ${esc(n.titulo)}">${mediaDe(cat, n)}<span class="n-play">${icono(n.video ? "ver" : "ampliar")}</span></button>`}
           <span class="n-puesto" aria-hidden="true"></span></div>
@@ -223,8 +235,8 @@
     const cambia = (nuevo) => { if (!puede || estado === "enviando") return; sel = nuevo; estado = ""; apunta(id, sel); pintaTodo(); };
     const elige = (nid) => { if (!puede) return; const p = sel.indexOf(nid); if (p >= 0) return cambia(sel.filter((x) => x !== nid)); if (sel.length >= M) return avisa(`Tu top ${M} está completo. Quita uno para poner este.`); cambia([...sel, nid]); if (sel.length === M) avisa("Top completo. Ya puedes enviarlo."); };
     async function envia() {
-      if (!puede || estado === "enviando" || !sel.length) return; const libres = M - sel.length;
-      const si = await pregunta("¿Enviar tu voto?", libres ? `Te ${libres === 1 ? "queda un puesto libre" : `quedan ${libres} puestos libres`}. Cuando lo envíes no podrás añadir más ni cambiar nada.` : "Cuando lo envíes ya no podrás cambiarlo.", "Enviar mi voto", { no: "Seguir eligiendo", html: `<ol class="p-resumen">${sel.map((x, i) => `<li><b>${i + 1}</b><span>${esc(nominado(cat, x).titulo)}</span><small>${plural(PUNTOS[i], "punto", "puntos")}</small></li>`).join("")}</ol>` });
+      if (!puede || estado === "enviando" || sel.length < M) return;
+      const si = await pregunta("¿Enviar tu voto?", "Cuando lo envíes ya no podrás cambiarlo.", "Enviar mi voto", { no: "Seguir eligiendo", html: `<ol class="p-resumen">${sel.map((x, i) => `<li><b>${i + 1}</b><span>${esc(nominado(cat, x).titulo)}</span><small>${plural(PUNTOS[i], "punto", "puntos")}</small></li>`).join("")}</ol>` });
       if (!si || !pap.isConnected) return;
       estado = "enviando"; pintaTodo(); const e = await API.votar(id, sel.slice()); votada = !!S.votos[id]?.length; if (votada) apunta(id, []);
       if (e) avisa(e.message, true); if (!pap.isConnected) { if (location.hash.startsWith("#/votar")) pinta(); return; }
@@ -241,7 +253,7 @@
         <ol>${Array.from({ length: M }, (_, i) => { const n = nominado(cat, sel[i]); return n ? `<li class="puesto" data-i="${i}">${puede ? `<span class="p-asa" aria-hidden="true">${icono("asa")}</span>` : ""}<b class="p-num">${i + 1}</b><span class="p-foto">${mediaDe(cat, n)}</span><span class="p-titulo">${esc(n.titulo)}<small>${plural(PUNTOS[i], "punto", "puntos")}</small></span>
             ${puede ? `<span class="p-botones"><button type="button" data-mueve="-1" aria-label="Subir ${esc(n.titulo)}" ${i ? "" : "disabled"}>${icono("subir")}</button><button type="button" data-mueve="1" aria-label="Bajar ${esc(n.titulo)}" ${i < sel.length - 1 ? "" : "disabled"}>${icono("bajar")}</button><button type="button" data-fuera aria-label="Quitar ${esc(n.titulo)}">${icono("quitar")}</button></span>` : ""}</li>`
           : votada ? "" : `<li class="puesto hueco"><b class="p-num">${i + 1}</b><span class="p-titulo">${puede ? `Elige tu ${ord(i)}` : "Vacío"}<small>${plural(PUNTOS[i], "punto", "puntos")}</small></span></li>`; }).join("")}</ol></div>
-        <footer>${puede ? `<a class="linea oscura" href="${sigue}" aria-label="Saltar ${esc(cat.nombre)} y seguir${tras ? ` con ${esc(tras.nombre)}` : ""}">Saltar</a><button type="button" class="billete oscuro" data-envia ${sel.length && estado !== "enviando" ? "" : "disabled"}>Enviar mi voto</button><p class="p-nota">Cuenta solo para esta categoría. Una vez enviado, no se puede cambiar.</p>`
+        <footer>${puede ? `<a class="linea oscura" href="${sigue}" aria-label="Saltar ${esc(cat.nombre)} y seguir${tras ? ` con ${esc(tras.nombre)}` : ""}">Saltar</a><button type="button" class="billete oscuro" data-envia ${sel.length === M && estado !== "enviando" ? "" : "disabled"}>Enviar mi voto</button><p class="p-nota">${sel.length < M ? `${sel.length ? `Te ${M - sel.length === 1 ? "falta uno" : `faltan ${M - sel.length}`}` : `Elige ${M}`} para poder enviarlo. Así todos repartimos los mismos puntos.` : "Cuenta solo para esta categoría. Una vez enviado, no se puede cambiar."}</p>`
           : `${votada ? `<span class="p-ok">${icono("hecho")}Votada</span>` : ""}<a class="billete oscuro" href="${sigue}">${tras ? `<span class="largo">Siguiente: ${esc(tras.nombre)}</span><span class="corto">Siguiente</span>` : "Ver mis votos"}</a>`}</footer>`;
       pap.classList.toggle("votada", votada); const en = $("[data-envia]", pap); if (en) en.onclick = envia;
       pap.classList.toggle("abierta", desplegada); pintaEstado(); $(".p-tira", pap).onclick = () => { desplegada = !desplegada; pintaTodo(); };
@@ -259,7 +271,7 @@
     }
     $$("[data-elige]").forEach((b) => { b.onclick = () => elige(b.closest(".nominado").dataset.n); });
     // ---- ver el clip en grande
-    const conMedia = cat.nominados.filter((n) => n.video || n.imagen); let viendo = 0;
+    const conMedia = orden.filter((n) => n.video || n.imagen); let viendo = 0;
     function abre(k) {
       viendo = (k + conMedia.length) % conMedia.length; const n = conMedia[viendo], p = sel.indexOf(n.id);
       visor.innerHTML = `<div class="visor-media">${n.video ? `<video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} controls autoplay playsinline></video>` : `<img src="${esc(n.imagen)}" alt="${esc(n.titulo)}">`}</div>
@@ -299,7 +311,7 @@
         ${ab.length ? '<p class="leyenda"><span><i class="b-j"></i>Jurado</span><span><i class="b-p"></i>Público</span></p>' : cs.some(porVotar) ? '<a class="billete" href="#/votar">Votar mientras tanto</a>' : ""}</div>${ab.length ? "" : `<img src="img/sobre.webp?v=${V}" alt="">`}</header>
       ${ab.sort((a, b) => !!b.principal - !!a.principal).map((c) => { const f = r[c.id] || []; if (!f.length) return `<article class="premio vacio"><h2>${esc(c.nombre)}</h2><p>Nadie votó en esta categoría.</p></article>`;
         const g = f.filter((x) => x.puesto === 1), n = nominado(c, g[0].nominado); return `<article class="premio ${c.principal ? "principal" : c.tipo === "personaje" ? "alto" : ""}"><div class="premio-media ${c.tipo === "juego" ? "logo" : ""}">${n.video ? `<video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} controls playsinline preload="none"></video>` : mediaDe(c, n)}</div>
-          <div class="premio-texto"><h2>${esc(c.nombre)}</h2><p class="premio-ganador">${esc(g.map((x) => nominado(c, x.nominado).titulo).join(" y "))}</p><p class="premio-nota"><b>${num(g[0].nota)}</b>${g.length > 1 ? "Empate" : "sobre 100"}</p>${barra(g[0])}${f.length > g.length ? tabla(c, f, g.length) : ""}<p class="ayuda">${pesoTexto(g[0])} ${empate(f)}</p></div></article>`; }).join("")}
+          <div class="premio-texto"><h2>${esc(c.nombre)}</h2><p class="premio-ganador">${esc(g.map((x) => nominado(c, x.nominado).titulo).join(" y "))}</p><p class="premio-nota"><b>${num(g[0].nota)}</b>${g.length > 1 ? "Empate" : "sobre 100"}</p>${g[0].mayoria ? `<p class="mayoria">Mayoría absoluta <span>El primero para el ${num(g[0].apoyo, 0)} % de los votos</span></p>` : ""}${barra(g[0])}${f.length > g.length ? tabla(c, f, g.length) : ""}<p class="ayuda">${pesoTexto(g[0])} ${empate(f)}</p></div></article>`; }).join("")}
       ${ce.length ? `<ul class="sobres">${ce.map((c) => `<li><img src="img/sobre.webp?v=${V}" alt="" loading="lazy"><span>${esc(c.nombre)}</span></li>`).join("")}</ul>` : ""}${cs.length ? "" : '<p class="vacio-texto">Cuando haya nominados y votos, los ganadores saldrán aquí.</p>'}</section>`;
   }
 

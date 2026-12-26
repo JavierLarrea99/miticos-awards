@@ -5,6 +5,9 @@ Web: https://javierlarrea99.github.io/miticos-awards/
 ## Cómo se decide
 
 - Cada persona hace su top 5 en cada categoría: el 1.º da 10 puntos, el 2.º 7, el 3.º 5, el 4.º 3 y el 5.º 1.
+- Para enviar el voto hay que completar el top. Así todos reparten los mismos puntos.
+- Mayoría absoluta: si más de la mitad de los votos (con los pesos del jurado y del público) pone al mismo el primero, gana directamente aunque otro sume más puntos. Si nadie llega, deciden los puntos. Se calcula en `datos.js` (función `agrupar`).
+- Cada persona ve a los nominados en un orden distinto, para que nadie gane por salir el primero.
 - **Cada categoría va por separado**: se puede votar en unas y saltarse otras. Lo votado cuenta igual.
 - **El voto es definitivo**: se repasa antes de enviarlo y después ya no se puede cambiar. Lo impide la propia base de datos, no solo la web.
 - **Jurado, 60 %**: Javier, Nacho, Rubén y Moha, un 15 % cada uno. Si alguno no vota una categoría, su parte se reparte entre los demás.
@@ -25,6 +28,7 @@ Web: https://javierlarrea99.github.io/miticos-awards/
 
 Están en `nominados.js`. Clips en `clips/<categoria>/` (MP4 720p, menos de 25 MB) y fotos en `img/fotos/`. Los personajes van en `img/personajes/`, en vertical (800×1000), dentro de la ventanilla del tren.
 Una categoría con menos de 3 nominados sale como «Próximamente».
+En los clips, `desde` y `dura` son el trozo (segundo de inicio y duración) que sale en la gala al presentar a los nominados. En la web se ve entero.
 Si cambias los nominados de una categoría que ya tiene votos, borra sus votos desde Panel → Categorías para que todos puedan votar otra vez.
 
 ## La gala
