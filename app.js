@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { C, S, API, DEMO, PUNTOS, esc, num, ord, visibles, lista, votables, categoria, nominado, maxTop, revelada, correo, agrupar, empate } = window.MOTY;
-  const V = "9";
+  const V = "10";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const app = $("#app");
   const foto = (n) => `img/escena/p-${n}.webp?v=${V}`;
@@ -88,6 +88,7 @@
   function vistaCat(c, i) {
     const im = (c.nominados || []).map((n) => n.poster || (c.tipo !== "juego" && n.imagen)).filter(Boolean).slice(0, 4), l = i ? 'loading="lazy"' : "";
     if (c.tipo === "juego" && lista(c)) return `<img class="vista-fondo" src="${foto(c.fondo)}" alt="" ${l}><div class="vista-logos">${c.nominados.slice(0, 9).map((n) => `<span${n.fondo ? ` style="background:${esc(n.fondo)}"` : ""}><img src="${esc(n.imagen)}" alt="" ${l}></span>`).join("")}</div>`;
+    if (c.tipo === "personaje" && lista(c)) { const q = c.nominados, filas = q.length > 8 ? 3 : q.length > 3 ? 2 : 1, m = Math.ceil(q.length / filas); return `<div class="vista-vagon" style="--r:${filas}">${Array.from({ length: filas }, (_, f) => `<div>${Array.from({ length: Math.max(m, 4) + f % 2 }, (_, k) => `<img src="${esc(k < m && q[f * m + k]?.imagen || `img/personajes/asiento.webp?v=${V}`)}" alt="" ${l}>`).join("")}</div>`).join("")}</div>`; }
     if (im.length >= 4) return `<div class="vista-mosaico">${im.map((s) => `<img src="${esc(s)}" alt="" ${l}>`).join("")}</div>`;
     return `<img class="vista-fondo" src="${foto(c.fondo)}" alt="" ${l}>`;
   }
@@ -189,7 +190,7 @@
       ${hay.length ? `<div class="via" role="img" aria-label="${n} de ${hay.length} categorías votadas" style="--n:${hay.length};--k:${n}"><img src="img/tren.webp?v=${V}" alt=""><i></i>${hay.map((c, i) => `<span class="${i < n ? "pasada" : ""}"></span>`).join("")}</div>` : ""}
       <ul class="lista-votos">${cs.map((c) => {
         const v = (S.votos[c.id] || []).map((id) => nominado(c, id)).filter(Boolean), media = abierta() && borrador(c).length, im = v[0] && (v[0].poster || v[0].imagen);
-        const cuerpo = `<span class="lv-foto ${v[0] && c.tipo === "juego" ? "logo" : ""}" ${v[0]?.fondo ? `style="background:${esc(v[0].fondo)}"` : ""}><img src="${esc(im || foto(c.fondo))}" alt="" loading="lazy"></span>
+        const cuerpo = `<span class="lv-foto ${v[0] ? { juego: "logo", personaje: "cara" }[c.tipo] || "" : ""}" ${v[0]?.fondo ? `style="background:${esc(v[0].fondo)}"` : ""}><img src="${esc(im || foto(c.fondo))}" alt="" loading="lazy"></span>
           <span class="lv-texto"><span class="fila-nombre">${esc(c.nombre)}</span><span class="fila-desc">${v.length ? `Tu 1.º es <b>${esc(v[0].titulo)}</b>` : media ? "Tu top está a medias. Entra y envíalo para que cuente." : esc(c.descripcion || "")}</span></span>
           <span class="fila-estado ${v.length ? "votada" : media ? "sin-enviar" : ""}">${!lista(c) ? "Próximamente" : v.length ? icono("hecho") + "Votada" : !seVota(c) ? icono("candado") + "Cerrada" : media ? "Sin enviar" : "Sin votar"}</span>`;
         return `<li>${lista(c) ? `<a class="fila" href="#/votar/${esc(c.id)}">${cuerpo}</a>` : `<div class="fila cerrada">${cuerpo}</div>`}</li>`; }).join("")}</ul></section>`;
@@ -198,7 +199,7 @@
   // ================================================================ una categoría
   function mediaDe(cat, n, donde) {
     if (cat.tipo === "juego") return `<span class="m-logo"${n.fondo ? ` style="background:${esc(n.fondo)}"` : ""}><img src="${esc(n.imagen)}" alt="" loading="lazy"></span>`;
-    const src = n.poster || n.imagen; return src ? `<img src="${esc(src)}" alt="" loading="lazy">` : `<img src="${foto(cat.fondo)}" alt="" loading="lazy">`;
+    const src = n.poster || n.imagen; return src ? `<img ${cat.tipo === "personaje" ? 'class="m-cara" ' : ""}src="${esc(src)}" alt="" loading="lazy">` : `<img src="${foto(cat.fondo)}" alt="" loading="lazy">`;
   }
   const deQue = (n) => [n.juego, n.mes && n.mes.toLowerCase()].filter(Boolean).join(", ");
   function vistaCategoria(id) {
@@ -211,12 +212,12 @@
       <header class="cabeza cat-cabeza"><img src="${foto(cat.fondo)}" alt="" aria-hidden="true"><div>
         <a class="volver" href="#/votar">${icono("atras")}Tus votos</a><h1>${esc(cat.nombre)}</h1><p class="entradilla">${esc(cat.descripcion || "")}</p></div>
         <nav aria-label="Otras categorías">${ant ? `<a href="#/votar/${esc(ant.id)}" aria-label="Anterior: ${esc(ant.nombre)}">${icono("atras")}</a>` : ""}<span>${idx + 1} de ${hay.length}</span>${pos ? `<a href="#/votar/${esc(pos.id)}" aria-label="Siguiente: ${esc(pos.nombre)}">${icono("delante")}</a>` : ""}</nav></header>
-      <div class="mesa"><div class="nominados ${cat.tipo === "juego" ? "de-juegos" : ""}">${cat.nominados.map((n) => `
+      <div class="mesa"><div class="nominados ${{ juego: "de-juegos", personaje: "de-personajes" }[cat.tipo] || ""}">${cat.nominados.map((n) => `
         <article class="nominado" data-n="${esc(n.id)}"><div class="n-media">
           ${cat.tipo === "juego" ? `<button type="button" class="n-ver" data-elige tabindex="-1" aria-hidden="true">${mediaDe(cat, n)}</button>` : `<button type="button" class="n-ver" data-abre aria-label="${n.video ? "Ver" : "Ampliar"} ${esc(n.titulo)}">${mediaDe(cat, n)}<span class="n-play">${icono(n.video ? "ver" : "ampliar")}</span></button>`}
           <span class="n-puesto" aria-hidden="true"></span></div>
           <div class="n-pie"><div><h2>${esc(n.titulo)}</h2>${deQue(n) ? `<p>${esc(deQue(n))}</p>` : ""}</div>${puede ? '<button type="button" class="elegir" data-elige></button>' : ""}</div></article>`).join("")}</div>
-        <aside class="papeleta" aria-label="Tu top ${M}"></aside></div></section><dialog class="visor" aria-label="Clip"></dialog>`;
+        <aside class="papeleta" aria-label="Tu top ${M}"></aside></div></section><dialog class="visor ${cat.tipo === "personaje" ? "alto" : ""}" aria-label="${cat.tipo === "clip" ? "Clip" : "Imagen"}"></dialog>`;
     const pap = $(".papeleta"), visor = $(".visor"); let estado = "", cae = false, desplegada = false;
     // ---- el top se prepara con calma y se envía una sola vez
     const cambia = (nuevo) => { if (!puede || estado === "enviando") return; sel = nuevo; estado = ""; apunta(id, sel); pintaTodo(); };
@@ -297,7 +298,7 @@
         <p class="entradilla">${!ab.length ? `Se abren uno a uno durante la gala${C.FECHA_GALA ? `, el ${fecha(C.FECHA_GALA)}` : ""}. Esta página se actualiza sola.` : ce.length ? `${ce.length === 1 ? "Queda un sobre" : `Quedan ${ce.length} sobres`} por abrir.` : "La nota va de 0 a 100. Un 100 sería ser el primero de todo el mundo."}</p>
         ${ab.length ? '<p class="leyenda"><span><i class="b-j"></i>Jurado</span><span><i class="b-p"></i>Público</span></p>' : cs.some(porVotar) ? '<a class="billete" href="#/votar">Votar mientras tanto</a>' : ""}</div>${ab.length ? "" : `<img src="img/sobre.webp?v=${V}" alt="">`}</header>
       ${ab.sort((a, b) => !!b.principal - !!a.principal).map((c) => { const f = r[c.id] || []; if (!f.length) return `<article class="premio vacio"><h2>${esc(c.nombre)}</h2><p>Nadie votó en esta categoría.</p></article>`;
-        const g = f.filter((x) => x.puesto === 1), n = nominado(c, g[0].nominado); return `<article class="premio ${c.principal ? "principal" : ""}"><div class="premio-media ${c.tipo === "juego" ? "logo" : ""}">${n.video ? `<video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} controls playsinline preload="none"></video>` : mediaDe(c, n)}</div>
+        const g = f.filter((x) => x.puesto === 1), n = nominado(c, g[0].nominado); return `<article class="premio ${c.principal ? "principal" : c.tipo === "personaje" ? "alto" : ""}"><div class="premio-media ${c.tipo === "juego" ? "logo" : ""}">${n.video ? `<video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} controls playsinline preload="none"></video>` : mediaDe(c, n)}</div>
           <div class="premio-texto"><h2>${esc(c.nombre)}</h2><p class="premio-ganador">${esc(g.map((x) => nominado(c, x.nominado).titulo).join(" y "))}</p><p class="premio-nota"><b>${num(g[0].nota)}</b>${g.length > 1 ? "Empate" : "sobre 100"}</p>${barra(g[0])}${f.length > g.length ? tabla(c, f, g.length) : ""}<p class="ayuda">${pesoTexto(g[0])} ${empate(f)}</p></div></article>`; }).join("")}
       ${ce.length ? `<ul class="sobres">${ce.map((c) => `<li><img src="img/sobre.webp?v=${V}" alt="" loading="lazy"><span>${esc(c.nombre)}</span></li>`).join("")}</ul>` : ""}${cs.length ? "" : '<p class="vacio-texto">Cuando haya nominados y votos, los ganadores saldrán aquí.</p>'}</section>`;
   }

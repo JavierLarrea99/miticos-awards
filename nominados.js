@@ -12,7 +12,9 @@
 //      poster: "clips/clip-del-ano/c1.jpg", juego: "Lethal Company", mes: "Marzo" }
 //  Nominado de tipo juego:
 //    { id: "lethal", titulo: "Lethal Company", imagen: "img/juegos/lethal-company.webp" }
-//  Nominado de tipo foto (fotos y personajes):
+//  Nominado de tipo personaje (imagen vertical 4:5, la ventanilla del tren):
+//    { id: "paco", titulo: "Paco", imagen: "img/personajes/paco.webp", juego: "Farming Simulator 22" }
+//  Nominado de tipo foto:
 //    { id: "f1", titulo: "La primera noche", imagen: "img/fotos/f1.jpg", juego: "Minecraft", mes: "Marzo" }
 // =============================================================
 window.MITICOS = {
@@ -63,7 +65,21 @@ window.MITICOS = {
     { id: "mayor-tilteo", fondo: "m", nombre: "Mayor tilteo", descripcion: "Cuando alguien perdió la paciencia (y el teclado).", tipo: "clip", nominados: [] },
     { id: "fuera-de-contexto", fondo: "o", nombre: "Mejor clip fuera de contexto", descripcion: "Mejor no preguntar.", tipo: "clip", nominados: [] },
     { id: "frase-meme", fondo: "ty", nombre: "Mejor frase meme del año", descripcion: "La frase que hemos repetido mil veces.", tipo: "clip", nominados: [] },
-    { id: "personaje-del-ano", fondo: "placa", nombre: "Mejor personaje del año", descripcion: "Sin él, 2026 no habría sido lo mismo.", tipo: "foto", nominados: [] },
+    { id: "personaje-del-ano", fondo: "placa", nombre: "Mejor personaje del año", descripcion: "Sin él, 2026 no habría sido lo mismo.", tipo: "personaje",
+      nominados: [
+        { id: "among-us", titulo: "Among Us", imagen: "img/personajes/among-us.webp", juego: "Left 4 Dead 2" },
+        { id: "bonifacio", titulo: "Bonifacio", imagen: "img/personajes/bonifacio.webp", juego: "Sons of the Forest" },
+        { id: "cara-de-gilipollas", titulo: "Cara de Gilipollas", imagen: "img/personajes/cara-de-gilipollas.webp", juego: "PEAK" },
+        { id: "crazy-dave", titulo: "Crazy Dave", imagen: "img/personajes/crazy-dave.webp", juego: "Left 4 Dead 2" },
+        { id: "doofenshmirtz", titulo: "Doofenshmirtz", imagen: "img/personajes/doofenshmirtz.webp", juego: "Left 4 Dead 2" },
+        { id: "kebabs", titulo: "El de los kebabs", imagen: "img/personajes/kebabs.webp", juego: "Farming Simulator 22" },
+        { id: "enrol-lahamaca", titulo: "Enrol LaHamaca", imagen: "img/personajes/enrol-lahamaca.webp", juego: "Sea of Thieves" },
+        { id: "green-man", titulo: "Green Man", imagen: "img/personajes/green-man.webp", juego: "Farming Simulator 22" },
+        { id: "paco", titulo: "Paco", imagen: "img/personajes/paco.webp", juego: "Farming Simulator 22" },
+        { id: "peter-griffin", titulo: "Peter Griffin", imagen: "img/personajes/peter-griffin.webp", juego: "Left 4 Dead 2" },
+        { id: "ruben74", titulo: "Ruben74", imagen: "img/personajes/ruben74.webp" },
+      ],
+    },
     { id: "foto-nostalgica", fondo: "suelo", nombre: "Mejor foto nostálgica del año", descripcion: "La que miraremos dentro de diez años.", tipo: "foto", nominados: [] },
   ],
 };
