@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { C, S, API, DEMO, PUNTOS, esc, num, ord, visibles, lista, votables, categoria, nominado, maxTop, revelada, correo, agrupar, empate } = window.MOTY;
-  const V = "12";
+  const V = "13";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const app = $("#app");
   const foto = (n) => `img/escena/p-${n}.webp?v=${V}`;
@@ -80,7 +80,7 @@
     if (irA) requestAnimationFrame(() => $("#" + irA)?.scrollIntoView({ block: "start" }));
   }
   function filaPrograma(c) {
-    const si = lista(c), v = S.votos[c.id];
+    const si = lista(c), v = si && S.votos[c.id];
     const dentro = `<img class="fila-foto" src="${foto(c.fondo)}" alt="" loading="lazy"><span class="fila-texto"><span class="fila-nombre">${esc(c.nombre)}</span><span class="fila-desc">${esc(c.descripcion || "")}</span></span>
       <span class="fila-estado ${v?.length ? "votada" : ""}">${v?.length ? icono("hecho") + "Votada" : si ? plural(c.nominados.length, "nominado", "nominados") : esc(c.estado || "Próximamente")}</span>`;
     return si ? `<a class="fila ${c.principal ? "principal" : ""}" data-cat="${esc(c.id)}" href="#/votar/${esc(c.id)}">${dentro}</a>` : `<div class="fila cerrada ${c.principal ? "principal" : ""}" data-cat="${esc(c.id)}">${dentro}</div>`;
@@ -89,7 +89,7 @@
     const im = (c.nominados || []).map((n) => n.poster || (c.tipo !== "juego" && n.imagen)).filter(Boolean).slice(0, 4), l = i ? 'loading="lazy"' : "";
     if (c.tipo === "juego" && lista(c)) return `<img class="vista-fondo" src="${foto(c.fondo)}" alt="" ${l}><div class="vista-logos">${c.nominados.slice(0, 9).map((n) => `<span${n.fondo ? ` style="background:${esc(n.fondo)}"` : ""}><img src="${esc(n.imagen)}" alt="" ${l}></span>`).join("")}</div>`;
     if (c.tipo === "personaje" && lista(c)) { const q = c.nominados, filas = q.length > 8 ? 3 : q.length > 3 ? 2 : 1, m = Math.ceil(q.length / filas); return `<div class="vista-vagon" style="--r:${filas}">${Array.from({ length: filas }, (_, f) => `<div>${Array.from({ length: Math.max(m, 4) + f % 2 }, (_, k) => `<img src="${esc(k < m && q[f * m + k]?.imagen || `img/personajes/asiento.webp?v=${V}`)}" alt="" ${l}>`).join("")}</div>`).join("")}</div>`; }
-    if (im.length >= 4) return `<div class="vista-mosaico">${im.map((s) => `<img src="${esc(s)}" alt="" ${l}>`).join("")}</div>`;
+    if (im.length >= 4 && !c.estado) return `<div class="vista-mosaico">${im.map((s) => `<img src="${esc(s)}" alt="" ${l}>`).join("")}</div>`;
     return `<img class="vista-fondo" src="${foto(c.fondo)}" alt="" ${l}>`;
   }
   function reglas() {
@@ -194,11 +194,11 @@
         ${sig ? `<a class="billete" href="#/votar/${esc(sig.id)}">${medias.length ? "Terminar" : n ? "Seguir por" : "Empezar por"} ${esc(sig.nombre)}</a>` : ""}</header>
       ${hay.length ? `<div class="via" role="img" aria-label="${n} de ${hay.length} categorías votadas" style="--n:${hay.length};--k:${n}"><img src="img/tren.webp?v=${V}" alt=""><i></i>${hay.map((c, i) => `<span class="${i < n ? "pasada" : ""}"></span>`).join("")}</div>` : ""}
       <ul class="lista-votos">${cs.map((c) => {
-        const v = (S.votos[c.id] || []).map((id) => nominado(c, id)).filter(Boolean), media = abierta() && borrador(c).length, im = v[0] && (v[0].poster || v[0].imagen);
+        const si = lista(c), v = (si && S.votos[c.id] || []).map((id) => nominado(c, id)).filter(Boolean), media = si && abierta() && borrador(c).length, im = v[0] && (v[0].poster || v[0].imagen);
         const cuerpo = `<span class="lv-foto ${v[0] ? { juego: "logo", personaje: "cara" }[c.tipo] || "" : ""}" ${v[0]?.fondo ? `style="background:${esc(v[0].fondo)}"` : ""}><img src="${esc(im || foto(c.fondo))}" alt="" loading="lazy"></span>
           <span class="lv-texto"><span class="fila-nombre">${esc(c.nombre)}</span><span class="fila-desc">${v.length ? `Tu 1.º es <b>${esc(v[0].titulo)}</b>` : media ? "Tu top está a medias. Entra y envíalo para que cuente." : esc(c.descripcion || "")}</span></span>
-          <span class="fila-estado ${v.length ? "votada" : media ? "sin-enviar" : ""}">${!lista(c) ? esc(c.estado || "Próximamente") : v.length ? icono("hecho") + "Votada" : !seVota(c) ? icono("candado") + "Cerrada" : media ? "Sin enviar" : "Sin votar"}</span>`;
-        return `<li>${lista(c) ? `<a class="fila" href="#/votar/${esc(c.id)}">${cuerpo}</a>` : `<div class="fila cerrada">${cuerpo}</div>`}</li>`; }).join("")}</ul></section>`;
+          <span class="fila-estado ${v.length ? "votada" : media ? "sin-enviar" : ""}">${!si ? esc(c.estado || "Próximamente") : v.length ? icono("hecho") + "Votada" : !seVota(c) ? icono("candado") + "Cerrada" : media ? "Sin enviar" : "Sin votar"}</span>`;
+        return `<li>${si ? `<a class="fila" href="#/votar/${esc(c.id)}">${cuerpo}</a>` : `<div class="fila cerrada">${cuerpo}</div>`}</li>`; }).join("")}</ul></section>`;
   }
 
   // ================================================================ una categoría
@@ -216,7 +216,7 @@
   function vistaCategoria(id) {
     if (!S.ficha?.nombre) return pideEntrar();
     const cat = categoria(id), hay = votables(), idx = hay.findIndex((c) => c.id === id);
-    if (!cat || idx < 0) { app.innerHTML = `<section class="aviso-pagina"><h1>${cat ? "Aún no hay nominados" : "Esa categoría no existe"}</h1><p>${cat ? `En cuanto estén los nominados de ${esc(cat.nombre)} podrás votar aquí.` : "Puede que se haya quitado de la lista."}</p><a class="linea" href="#/votar">Ver todas las categorías</a></section>`; return; }
+    if (!cat || idx < 0) { app.innerHTML = `<section class="aviso-pagina"><h1>${cat ? "Aún no se puede votar" : "Esa categoría no existe"}</h1><p>${cat ? `En cuanto estén los nominados de ${esc(cat.nombre)} podrás votar aquí.` : "Puede que se haya quitado de la lista."}</p><a class="linea" href="#/votar">Ver todas las categorías</a></section>`; return; }
     const orden = baraja(cat.nominados, correo() + id);
     const M = maxTop(cat); let votada = !!S.votos[id]?.length, puede = porVotar(cat), sel = votada ? S.votos[id].filter((x) => nominado(cat, x)).slice(0, M) : puede ? borrador(cat) : [];
     const ant = hay[idx - 1], pos = hay[idx + 1], tras = hay.slice(idx + 1).find(porVotar), sigue = tras ? "#/votar/" + tras.id : "#/votar";
@@ -369,7 +369,7 @@
     const o = S.ajustes.categorias_ocultas;
     const dibuja = (n) => {
       caja.innerHTML = `<h2>Qué categorías salen</h2><p>Apaga las que no quieras: desaparecen de la web y de la gala. Sus votos no se borran, así que puedes volver a encenderlas.</p>
-        <ul class="interruptores una">${window.MOTY.todas().map((c) => `<li><label><span>${esc(c.nombre)}<small>${lista(c) ? plural(c.nominados.length, "nominado", "nominados") : `${plural((c.nominados || []).length, "nominado", "nominados")}, y hacen falta al menos ${C.MIN_NOMINADOS || 3} para votar`}</small></span><input type="checkbox" role="switch" data-o="${esc(c.id)}" ${o.includes(c.id) ? "" : "checked"}></label>${n[c.id] ? `<button type="button" class="enlace" data-vacia="${esc(c.id)}">Borrar ${n[c.id] === 1 ? "su voto" : `sus ${n[c.id]} votos`}</button>` : ""}</li>`).join("")}</ul>`;
+        <ul class="interruptores una">${window.MOTY.todas().map((c) => `<li><label><span>${esc(c.nombre)}<small>${lista(c) ? plural(c.nominados.length, "nominado", "nominados") : `${plural((c.nominados || []).length, "nominado", "nominados")}, ${c.estado ? `${esc(c.estado.toLowerCase())}: no se puede votar` : `y hacen falta al menos ${C.MIN_NOMINADOS || 3} para votar`}`}</small></span><input type="checkbox" role="switch" data-o="${esc(c.id)}" ${o.includes(c.id) ? "" : "checked"}></label>${n[c.id] ? `<button type="button" class="enlace" data-vacia="${esc(c.id)}">Borrar ${n[c.id] === 1 ? "su voto" : `sus ${n[c.id]} votos`}</button>` : ""}</li>`).join("")}</ul>`;
       $$("[data-o]", caja).forEach((x) => { x.onchange = () => { const s = new Set(o); x.checked ? s.delete(x.dataset.o) : s.add(x.dataset.o); ajusta({ categorias_ocultas: [...s] }, x.checked ? "Categoría encendida" : "Categoría apagada"); }; });
       $$("[data-vacia]", caja).forEach((b) => { b.onclick = async () => { const c = categoria(b.dataset.vacia); if (!(await pregunta(`¿Borrar los votos de ${c.nombre}?`, "Se borran todos, también los del jurado, y cada uno podrá votar otra vez en esta categoría. Hazlo si cambias sus nominados. No se puede deshacer.", "Borrar los votos", { peligro: true }))) return; const e = await API.vaciarVotos(c.id); if (!e) delete S.votos[c.id]; avisa(e ? "No se han podido borrar: " + e.message : `${c.nombre} vuelve a estar a cero`, !!e); P.n = null; vistaPanel(); }; });
     };

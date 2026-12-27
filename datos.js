@@ -25,7 +25,7 @@ window.MOTY = (function () {
   // ---------- categorías ----------
   const todas = () => (window.MITICOS?.categorias || []).filter((c) => !c.oculta);
   const visibles = () => todas().filter((c) => !S.ajustes.categorias_ocultas.includes(c.id));
-  const lista = (c) => (c.nominados || []).length >= (C.MIN_NOMINADOS || 3);
+  const lista = (c) => !c.estado && (c.nominados || []).length >= (C.MIN_NOMINADOS || 3);        // con «estado» (En proceso) no se vota
   const votables = () => visibles().filter(lista);
   const categoria = (id) => todas().find((c) => c.id === id);
   const nominado = (cat, id) => (cat?.nominados || []).find((n) => n.id === id);

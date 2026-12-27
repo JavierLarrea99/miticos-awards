@@ -3,7 +3,8 @@
 //  - Para quitar una categoría: bórrala o pon  oculta: true
 //  - Para añadir: copia un bloque { ... } y cambia id, nombre y nominados
 //  - Los "id" no se pueden repetir y NO se cambian una vez empiece la votación
-//  - Una categoría con menos de MIN_NOMINADOS (config.js) se oculta sola
+//  - Con menos de MIN_NOMINADOS (config.js) no se puede votar en ella
+//  - estado: "En proceso"  la deja a la vista pero sin poder votar, aunque ya tenga nominados. Para abrirla, quítalo
 //
 //  - fondo: el primer plano del escenario que lleva detrás (carpeta img/escena/p-*.webp)
 //
@@ -135,7 +136,7 @@ window.MITICOS = {
         { id: "se-han-ido-dos", titulo: "Se han ido dos", video: "clips/2026/se-han-ido-dos.mp4", poster: "clips/2026/se-han-ido-dos.webp", juego: "Strikers Club", dura: 7.8 },
       ],
     },
-    { id: "mayor-susto", fondo: "telon", nombre: "Mayor susto", descripcion: "El grito que aún resuena en Discord.", tipo: "clip",
+    { id: "mayor-susto", fondo: "telon", nombre: "Mayor susto", descripcion: "El grito que aún resuena en Discord.", tipo: "clip", estado: "En proceso",
       nominados: [
         { id: "cumpleanos-feliz", titulo: "Cumpleaños feliz", video: "clips/2026/cumpleanos-feliz.mp4", poster: "clips/2026/cumpleanos-feliz.webp", juego: "Lethal Company", desde: 9.5, dura: 7.3 },
         { id: "que-era-eso", titulo: "¿Qué era eso?", video: "clips/2026/que-era-eso.mp4", poster: "clips/2026/que-era-eso.webp", juego: "Lethal Company", desde: 6, dura: 9.7 },

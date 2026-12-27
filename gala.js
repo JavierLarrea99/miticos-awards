@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { S, API, DEMO, esc, num, espera, votables, categoria, nominado, agrupar } = window.MOTY;
-  const V = "12", $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const V = "13", $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const lienzo = $("#lienzo"), hud = $("#hud"), plano = $("#plano"), velo = $("#velo"), foco = $("#foco");
   let pasos = [{ t: "intro" }]; const G = { paso: -1, admin: false, r: {}, sonido: true, ocupado: false, pendiente: null, propio: 0, arrancada: false, corta: null };
   const imagen = (c) => `img/escena/p-${c.fondo}.webp?v=${V}`;
