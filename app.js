@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const { C, S, API, DEMO, PUNTOS, esc, num, ord, visibles, lista, votables, categoria, nominado, maxTop, revelada, correo, agrupar, empate } = window.MOTY;
-  const V = "13";
+  const V = "14";
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const app = $("#app");
   const foto = (n) => `img/escena/p-${n}.webp?v=${V}`;
@@ -321,16 +321,16 @@
     return new Promise((ok) => { const d = document.createElement("dialog"); d.className = "pregunta"; d.setAttribute("aria-label", titulo); d.innerHTML = `<h2>${esc(titulo)}</h2>${html}<p>${esc(texto)}</p><div><button type="button" class="linea oscura" value="no">${esc(no)}</button><button type="button" class="${peligro ? "peligro" : "billete oscuro"}" value="si">${esc(si)}</button></div>`; document.body.append(d); d.showModal(); d.onclick = (e) => { if (e.target.value) d.close(e.target.value); }; d.onclose = () => { d.remove(); ok(d.returnValue === "si"); }; });
   }
   const ajusta = async (c, bien) => { const e = await API.cambiarAjustes(c); avisa(e ? "No se ha podido cambiar: " + e.message : bien, !!e); if (!e) vistaPanel(); };
-  async function vistaPanel() {
+  async function vistaPanel(x) {
     parar(); if (!S.ficha?.es_admin) { app.innerHTML = '<section class="aviso-pagina"><h1>Esta página es del organizador</h1><p>Entra con la cuenta de Javier para ver el panel.</p><a class="linea" href="#/">Volver a la portada</a></section>'; return; }
-    const a = S.ajustes, T = { vivo: "Resultados en directo", gala: "Gala", jurado: "Jurado", categorias: "Categorías", cuentas: "Cuentas" };
+    const a = S.ajustes, T = { vivo: "Resultados en directo", gala: "Gala", jurado: "Jurado", categorias: "Categorías", clips: "Clips", cuentas: "Cuentas" }; if (T[x]) P.pestana = x;
     app.innerHTML = `<section class="panel"><header class="cabeza panel-cabeza"><div><h1>Panel</h1><p class="entradilla">Solo lo ves tú.</p></div>
       <div class="cierre ${a.votacion_abierta ? "" : "cerrado"}"><p><b>${a.votacion_abierta ? "La votación está abierta" : "La votación está cerrada"}</b><span>${a.votacion_abierta ? "Al cerrarla, nadie más podrá votar." : "Ya no entran más votos. Puedes hacer la gala."}</span></p>
         ${a.votacion_abierta ? `<button type="button" class="peligro" id="cerrar">${icono("candado")}Cerrar votaciones</button>` : '<button type="button" class="linea" id="abrir">Volver a abrirlas</button>'}</div></header>
-      <nav class="pestanas" aria-label="Apartados del panel">${Object.entries(T).map(([k, t]) => `<button type="button" data-p="${k}" ${P.pestana === k ? 'aria-current="true"' : ""}>${t}</button>`).join("")}</nav><div class="panel-cuerpo"></div></section>`;
+      <nav class="pestanas" aria-label="Apartados del panel">${Object.entries(T).map(([k, t]) => `<button type="button" data-p="${k}" ${P.pestana === k ? 'aria-current="true"' : ""}>${t}</button>`).join("")}</nav><div class="panel-cuerpo"></div></section>`; const pt = $(".pestanas"), pa = $("[aria-current]", pt); pt.scrollLeft = pa.offsetLeft - (pt.clientWidth - pa.offsetWidth) / 2;
     if ($("#cerrar")) $("#cerrar").onclick = async () => { if (await pregunta("¿Cerrar las votaciones?", "Nadie más podrá votar. Si te equivocas, puedes volver a abrirlas.", "Cerrar votaciones", { peligro: true })) ajusta({ votacion_abierta: false }, "Votaciones cerradas"); };
     if ($("#abrir")) $("#abrir").onclick = async () => { if (await pregunta("¿Volver a abrir las votaciones?", "Se podrá votar en las categorías que cada uno tenga pendientes. Los votos ya enviados no cambian.", "Abrir votaciones")) ajusta({ votacion_abierta: true }, "Votaciones abiertas"); };
-    $$("[data-p]").forEach((b) => { b.onclick = () => { P.pestana = b.dataset.p; vistaPanel(); }; }); ({ vivo: panelVivo, gala: panelGala, jurado: panelJurado, categorias: panelCategorias, cuentas: panelCuentas })[P.pestana]($(".panel-cuerpo"));
+    $$("[data-p]").forEach((b) => { b.onclick = () => { P.pestana = b.dataset.p; vistaPanel(); }; }); ({ vivo: panelVivo, gala: panelGala, jurado: panelJurado, categorias: panelCategorias, clips: panelClips, cuentas: panelCuentas })[P.pestana]($(".panel-cuerpo"));
   }
   function panelVivo(caja) {
     const cs = votables(); if (!cs.length) { caja.innerHTML = '<p class="vacio-texto">Aún no hay categorías con nominados.</p>'; return; } if (!cs.some((c) => c.id === P.cat)) P.cat = cs[0].id; let vivo = true, firma = "";
@@ -375,6 +375,35 @@
     };
     dibuja(P.n || {}); try { const n = {}; (await API.enVivo()).forEach((f) => { n[f.categoria] = f.votos_jurado + f.votos_publico; }); if (caja.isConnected && JSON.stringify(n) !== JSON.stringify(P.n)) { P.n = n; dibuja(n); } } catch (e) { /* sin recuento solo faltan los botones de borrar */ }
   }
+  /** cada clip y cada foto una sola vez, por juegos y con su número: sirve para hablar de ellos («el 45») aunque estén en varias categorías */
+  function numerados() {
+    const clips = new Map(), fotos = new Map(), juegos = new Map(); let k = 0;
+    (window.MITICOS?.categorias || []).forEach((c) => { const d = { clip: clips, foto: fotos }[c.tipo]; if (d) (c.nominados || []).forEach((n) => { if (!d.has(n.id)) d.set(n.id, { ...n, en: [] }); d.get(n.id).en.push(c.nombre); }); });
+    clips.forEach((n) => juegos.set(n.juego, [...(juegos.get(n.juego) || []), n]));
+    const g = [...juegos].sort((a, b) => b[1].length - a[1].length); if (fotos.size) g.push(["Fotos nostálgicas", [...fotos.values()]]);
+    return g.map(([nombre, l]) => ({ nombre, l: l.map((n) => ({ ...n, k: ++k })) }));
+  }
+  function panelClips(caja) {
+    const G = numerados(), todos = G.flatMap((g) => g.l); let viendo = 0;
+    caja.innerHTML = `<h2>Todos los clips</h2><p>Cada uno con su número. Pulsa para verlo y pasa de uno a otro con las flechas.</p>
+      <nav class="saltos" aria-label="Ir a un juego">${G.map((g, i) => `<button type="button" data-salto="${i}">${esc(g.nombre)}<small>${g.l.length > 1 ? `${g.l[0].k} a ${g.l[g.l.length - 1].k}` : g.l[0].k}</small></button>`).join("")}</nav>
+      ${G.map((g) => `<section class="grupo"><h2>${esc(g.nombre)}</h2><div class="nominados de-lista">${g.l.map((n) => `<article class="nominado"><div class="n-media"><button type="button" class="n-ver" data-k="${n.k}" aria-label="${n.video ? "Ver" : "Ampliar"} el ${n.k}, ${esc(n.titulo)}"><img src="${esc(n.poster || n.imagen)}" alt="" loading="lazy"><span class="n-play">${icono(n.video ? "ver" : "ampliar")}</span></button><b class="n-num" aria-hidden="true">${n.k}</b></div><h3>${esc(n.titulo)}</h3></article>`).join("")}</div></section>`).join("")}<dialog class="visor" aria-label="Clip" tabindex="-1"></dialog>`;
+    const visor = $(".visor", caja);
+    function abre(i) {
+      viendo = (i + todos.length) % todos.length; const n = todos[viendo];
+      visor.innerHTML = `<div class="visor-media">${n.video ? `<video src="${esc(n.video)}" ${n.poster ? `poster="${esc(n.poster)}"` : ""} controls autoplay playsinline></video>` : `<img src="${esc(n.imagen)}" alt="${esc(n.titulo)}">`}</div>
+        <div class="visor-pie"><b class="n-num">${n.k}</b><div><h2>${esc(n.titulo)}</h2><p>Sale en ${esc(lista_(n.en))}</p></div>
+        <div class="visor-botones"><button type="button" class="redondo" data-otro="-1" aria-label="Anterior">${icono("atras")}</button><button type="button" class="redondo" data-otro="1" aria-label="Siguiente">${icono("delante")}</button></div>
+        <button type="button" class="redondo visor-cierra" aria-label="Cerrar">${icono("quitar")}</button></div>`;
+      if (!visor.open) visor.showModal(); $(".visor-cierra", visor).onclick = () => visor.close(); $$("[data-otro]", visor).forEach((b) => { b.onclick = () => { abre(viendo + +b.dataset.otro); $(`[data-otro="${b.dataset.otro}"]`, visor).focus(); }; });
+      visor.focus({ preventScroll: true }); $("video", visor)?.play().catch(() => {});
+    }
+    visor.onclose = () => { visor.innerHTML = ""; const b = $(`[data-k="${todos[viendo].k}"]`, caja); b?.focus({ preventScroll: true }); b?.scrollIntoView({ block: "nearest" }); };
+    visor.onclick = (e) => { if (e.target === visor) visor.close(); };
+    visor.onkeydown = (e) => { if (e.target.tagName === "VIDEO") return; if (e.key === "ArrowRight") abre(viendo + 1); if (e.key === "ArrowLeft") abre(viendo - 1); };
+    $$("[data-k]", caja).forEach((b) => { b.onclick = () => abre(+b.dataset.k - 1); });
+    $$("[data-salto]", caja).forEach((b) => { b.onclick = () => $$(".grupo", caja)[+b.dataset.salto].scrollIntoView({ block: "start" }); });
+  }
   async function panelCuentas(caja) {
     caja.innerHTML = '<p class="cargando">Cargando</p>'; const [cu, js] = await Promise.all([API.cuentas(), API.jurado()]); if (!caja.isConnected) return; const j = new Set(js.map((x) => x.email));
     caja.innerHTML = `<h2>${plural(cu.length, "cuenta", "cuentas")}</h2><p>Aquí no se ve quién ha votado. Si quitas una cuenta, se borran también sus votos.</p>
@@ -391,7 +420,7 @@
     parar(); vistaResultados.f = ""; const [r = "", x] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent), ruta = r in NOMBRE ? r : r === "admin" ? "panel" : "";
     document.body.dataset.ruta = ruta === "votar" && x ? "categoria" : ruta || "inicio"; cabecera(ruta || "inicio"); document.title = ruta ? `${ruta === "votar" && x && categoria(x) ? categoria(x).nombre : NOMBRE[ruta]} | MOTY 2026` : "MOTY 2026, Míticos Of The Year";
     if (ruta !== "reglas") scrollTo(0, 0);
-    ({ "": () => vistaInicio(), reglas: () => vistaInicio("reglas"), votar: () => x ? vistaCategoria(x) : vistaVotar(), resultados: () => { app.innerHTML = '<p class="cargando pagina">Cargando</p>'; vistaResultados(); }, panel: vistaPanel, entrar: vistaEntrar })[ruta]();
+    ({ "": () => vistaInicio(), reglas: () => vistaInicio("reglas"), votar: () => x ? vistaCategoria(x) : vistaVotar(), resultados: () => { app.innerHTML = '<p class="cargando pagina">Cargando</p>'; vistaResultados(); }, panel: () => vistaPanel(x), entrar: vistaEntrar })[ruta]();
   }
   addEventListener("hashchange", () => { pinta(); app.focus({ preventScroll: true }); });
   async function cargarSesion() { await API.sesion(); await API.misVotos(); cabecera(document.body.dataset.ruta); }

@@ -21,6 +21,7 @@ Web: https://javierlarrea99.github.io/miticos-awards/
 - **Cerrar votaciones**: botón rojo de arriba. Se pueden volver a abrir.
 - **Jurado**: el correo de cada uno de los cuatro. Hasta que lo pongas, su voto cuenta como público.
 - **Categorías**: encender o apagar cada una sin tocar el código (los votos no se borran) y dejar una a cero con «Borrar sus votos».
+- **Clips**: todos los clips y fotos, una vez cada uno y con su número, para verlos seguidos.
 - **Gala**: mando de la pantalla de la gala y sobres abiertos.
 - **Cuentas**: quién se ha apuntado, y si se deja entrar a gente nueva.
 
